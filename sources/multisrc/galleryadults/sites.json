@@ -538,5 +538,85 @@
   "nsfw": true,
   "icon": "https://nhentai.xxx/favicon.ico",
   "slug": "nhentaixxx"
+ },
+ {
+  "key": "galleryadults-hentaiclap-all",
+  "name": "HentaiClap",
+  "url": "https://hentaiclap.com",
+  "id": 8530157161768970028,
+  "lang": "all",
+  "nsfw": true,
+  "icon": "https://hentaiclap.com/favicon.ico",
+  "slug": "hentaiclap"
+ },
+ {
+  "key": "galleryadults-hentaiclap-de",
+  "name": "HentaiClap",
+  "url": "https://hentaiclap.com",
+  "id": 8967782116586417155,
+  "lang": "de",
+  "nsfw": true,
+  "icon": "https://hentaiclap.com/favicon.ico",
+  "slug": "hentaiclap"
+ },
+ {
+  "key": "galleryadults-hentaiclap-en",
+  "name": "HentaiClap",
+  "url": "https://hentaiclap.com",
+  "id": 4669720973606832131,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://hentaiclap.com/favicon.ico",
+  "slug": "hentaiclap"
+ },
+ {
+  "key": "galleryadults-hentaiclap-es",
+  "name": "HentaiClap",
+  "url": "https://hentaiclap.com",
+  "id": 3850919359635656867,
+  "lang": "es",
+  "nsfw": true,
+  "icon": "https://hentaiclap.com/favicon.ico",
+  "slug": "hentaiclap"
+ },
+ {
+  "key": "galleryadults-hentaiclap-fr",
+  "name": "HentaiClap",
+  "url": "https://hentaiclap.com",
+  "id": 5921280667124291925,
+  "lang": "fr",
+  "nsfw": true,
+  "icon": "https://hentaiclap.com/favicon.ico",
+  "slug": "hentaiclap"
+ },
+ {
+  "key": "galleryadults-hentaiclap-ja",
+  "name": "HentaiClap",
+  "url": "https://hentaiclap.com",
+  "id": 6555001014787781415,
+  "lang": "ja",
+  "nsfw": true,
+  "icon": "https://hentaiclap.com/favicon.ico",
+  "slug": "hentaiclap"
+ },
+ {
+  "key": "galleryadults-hentaiclap-ko",
+  "name": "HentaiClap",
+  "url": "https://hentaiclap.com",
+  "id": 5767526394760422752,
+  "lang": "ko",
+  "nsfw": true,
+  "icon": "https://hentaiclap.com/favicon.ico",
+  "slug": "hentaiclap"
+ },
+ {
+  "key": "galleryadults-hentaiclap-ru",
+  "name": "HentaiClap",
+  "url": "https://hentaiclap.com",
+  "id": 6094288720581360350,
+  "lang": "ru",
+  "nsfw": true,
+  "icon": "https://hentaiclap.com/favicon.ico",
+  "slug": "hentaiclap"
  }
 ]

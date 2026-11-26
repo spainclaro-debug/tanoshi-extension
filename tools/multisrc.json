@@ -54,6 +54,54 @@
       "plugin": "masonry_multisrc",
       "sites": "sources/multisrc/masonry/sites.json",
       "verified": "sources/multisrc/masonry/verified.json"
+    },
+    {
+      "theme": "gigaviewer",
+      "plugin": "gigaviewer_multisrc",
+      "sites": "sources/multisrc/gigaviewer/sites.json",
+      "verified": "sources/multisrc/gigaviewer/verified.json"
+    },
+    {
+      "theme": "mangaverse",
+      "plugin": "mangaverse_multisrc",
+      "sites": "sources/multisrc/mangaverse/sites.json",
+      "verified": "sources/multisrc/mangaverse/verified.json"
+    },
+    {
+      "theme": "yiimanga",
+      "plugin": "yiimanga_multisrc",
+      "sites": "sources/multisrc/yiimanga/sites.json",
+      "verified": "sources/multisrc/yiimanga/verified.json"
+    },
+    {
+      "theme": "yiimadara",
+      "plugin": "yiimadara_multisrc",
+      "sites": "sources/multisrc/yiimadara/sites.json",
+      "verified": "sources/multisrc/yiimadara/verified.json"
+    },
+    {
+      "theme": "foolslide",
+      "plugin": "foolslide_multisrc",
+      "sites": "sources/multisrc/foolslide/sites.json",
+      "verified": "sources/multisrc/foolslide/verified.json"
+    },
+    {
+      "theme": "initmanga",
+      "plugin": "initmanga_multisrc",
+      "sites": "sources/multisrc/initmanga/sites.json",
+      "verified": "sources/multisrc/initmanga/verified.json"
+    },
+    {
+      "theme": "wpcomics",
+      "plugin": "wpcomics_multisrc",
+      "sites": "sources/multisrc/wpcomics/sites.json",
+      "verified": "sources/multisrc/wpcomics/verified.json"
+    },
+    {
+      "theme": "pizzareader",
+      "plugin": "pizzareader_multisrc",
+      "sites": "sources/multisrc/pizzareader/sites.json",
+      "verified": "sources/multisrc/pizzareader/verified.json"
     }
   ]
 }

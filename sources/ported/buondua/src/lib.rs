@@ -139,25 +139,12 @@ impl Extension for BuonDua {
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let base = parse::manga_url(&path);
-        let first = self.get_page(&base)?;
-        let max_page = parse::last_page(&first).clamp(1, MAX_GALLERY_PAGES);
-
-        let mut pages = parse::gallery_images(&first);
-        for page in 2..=max_page {
-            let url = format!("{base}?page={page}");
-            let document = self
-                .get_page(&url)
-                .with_context(|| format!("requesting gallery page {page} of {base}"))?;
-            for image in parse::gallery_images(&document) {
-                if !pages.contains(&image) {
-                    pages.push(image);
-                }
-            }
-        }
-
+        // Each chapter is one 20-image page (`<slug>` or `<slug>?page=N`).
+        let url = parse::manga_url(&path);
+        let document = self.get_page(&url)?;
+        let pages = parse::gallery_images(&document);
         if pages.is_empty() {
-            bail!("{NAME}: no images found at {base}");
+            bail!("{NAME}: no images found at {url}");
         }
         Ok(pages)
     }

@@ -29,12 +29,14 @@ pub fn search_url(page: i64, query: &str) -> Result<String> {
         ));
     }
 
-    // Clauses the site requires for a well-formed browse: hide flagged entries,
-    // keep the default content ratings, and exclude novels/listicles.
+    // Clauses the site requires for a well-formed browse: hide flagged entries
+    // and exclude novels/listicles. The old `mbContentRating` clause was removed
+    // upstream on 2026-11-25: the search index no longer has that filterable
+    // field, so including it makes the endpoint answer HTTP 400
+    // ("Filter value cannot be empty"). `isAdult:=false` keeps the safe listing.
     let filter_by = [
         "hidden:!=true".to_string(),
         "isAdult:=false".to_string(),
-        "(mbContentRating:=[`Safe`,`Suggestive`,`Erotica`] || mbContentRating:!=*)".to_string(),
         "medium:!=[`Novel`]".to_string(),
         "views:>0".to_string(),
     ]

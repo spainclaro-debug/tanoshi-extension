@@ -1,0 +1,152 @@
+[
+ {
+  "key": "mangaverse-mangaclub",
+  "name": "Manga Club",
+  "url": "https://www.mangaclub.net",
+  "id": 224439213405552464,
+  "lang": "ar",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangaclub.net.ico",
+  "site_lang": "ar"
+ },
+ {
+  "key": "mangaverse-mangaclub-de",
+  "name": "Manga Club",
+  "url": "https://www.mangaclub.net",
+  "id": 7534390656220325659,
+  "lang": "de",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangaclub.net.ico",
+  "site_lang": "de"
+ },
+ {
+  "key": "mangaverse-mangaclub-en",
+  "name": "Manga Club",
+  "url": "https://www.mangaclub.net",
+  "id": 2120743680974118208,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangaclub.net.ico",
+  "site_lang": "en"
+ },
+ {
+  "key": "mangaverse-mangaclub-es",
+  "name": "Manga Club",
+  "url": "https://www.mangaclub.net",
+  "id": 9147759804021677005,
+  "lang": "es",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangaclub.net.ico",
+  "site_lang": "es"
+ },
+ {
+  "key": "mangaverse-mangaclub-fr",
+  "name": "Manga Club",
+  "url": "https://www.mangaclub.net",
+  "id": 7039072431421970690,
+  "lang": "fr",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangaclub.net.ico",
+  "site_lang": "fr"
+ },
+ {
+  "key": "mangaverse-mangaclub-id",
+  "name": "Manga Club",
+  "url": "https://www.mangaclub.net",
+  "id": 3149019537516943992,
+  "lang": "id",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangaclub.net.ico",
+  "site_lang": "id"
+ },
+ {
+  "key": "mangaverse-mangaclub-pt-br",
+  "name": "Manga Club",
+  "url": "https://www.mangaclub.net",
+  "id": 275542576928346116,
+  "lang": "pt-BR",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangaclub.net.ico",
+  "site_lang": "pt-br"
+ },
+ {
+  "key": "mangaverse-mangaclub-ru",
+  "name": "Manga Club",
+  "url": "https://www.mangaclub.net",
+  "id": 7847594463323261003,
+  "lang": "ru",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangaclub.net.ico",
+  "site_lang": "ru"
+ },
+ {
+  "key": "mangaverse-mangamulti",
+  "name": "Manga Multi",
+  "url": "https://www.mangamulti.com",
+  "id": 4120878138151019796,
+  "lang": "ar",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangamulti.com.ico",
+  "site_lang": "ar"
+ },
+ {
+  "key": "mangaverse-mangamulti-en",
+  "name": "Manga Multi",
+  "url": "https://www.mangamulti.com",
+  "id": 7309212159933705862,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangamulti.com.ico",
+  "site_lang": "en"
+ },
+ {
+  "key": "mangaverse-mangamulti-es",
+  "name": "Manga Multi",
+  "url": "https://www.mangamulti.com",
+  "id": 4781927734331776823,
+  "lang": "es",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangamulti.com.ico",
+  "site_lang": "es"
+ },
+ {
+  "key": "mangaverse-mangamulti-fr",
+  "name": "Manga Multi",
+  "url": "https://www.mangamulti.com",
+  "id": 5330962775201048363,
+  "lang": "fr",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangamulti.com.ico",
+  "site_lang": "fr"
+ },
+ {
+  "key": "mangaverse-mangamulti-pt-br",
+  "name": "Manga Multi",
+  "url": "https://www.mangamulti.com",
+  "id": 7372134775230993426,
+  "lang": "pt-BR",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangamulti.com.ico",
+  "site_lang": "pt"
+ },
+ {
+  "key": "mangaverse-mangamulti-ru",
+  "name": "Manga Multi",
+  "url": "https://www.mangamulti.com",
+  "id": 7423224432435999454,
+  "lang": "ru",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangamulti.com.ico",
+  "site_lang": "ru"
+ },
+ {
+  "key": "mangaverse-mangamulti-tr",
+  "name": "Manga Multi",
+  "url": "https://www.mangamulti.com",
+  "id": 4285486314572394667,
+  "lang": "tr",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.mangamulti.com.ico",
+  "site_lang": "tr"
+ }
+]

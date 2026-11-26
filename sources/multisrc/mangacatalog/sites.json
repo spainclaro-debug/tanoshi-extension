@@ -687,7 +687,7 @@
     "lang": "en",
     "nsfw": false,
     "icon": "https://icons.duckduckgo.com/ip3/ww2.readsakadays.com.ico",
-    "variant": "default",
+    "variant": "series2",
     "entries": [
       {
         "name": "Sakamoto Days",
@@ -755,7 +755,7 @@
     "lang": "en",
     "nsfw": false,
     "icon": "https://icons.duckduckgo.com/ip3/ww12.tokyoghoulre.com.ico",
-    "variant": "default",
+    "variant": "series2",
     "entries": [
       {
         "name": "Tokyo Ghoul",

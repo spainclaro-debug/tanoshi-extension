@@ -3,7 +3,7 @@
 //! The site exposes a JSON API that the original extension drives directly, so
 //! this is a faithful port of those endpoints rather than a scrape.
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, bail};
 use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
 use serde::Deserialize;
 use serde_json::Value;
@@ -115,6 +115,14 @@ impl Atsumaru {
     }
 }
 
+/// True when the API answered with the single promotional placeholder page.
+fn is_promo(data: &PageResponse) -> bool {
+    matches!(
+        data.read_chapter.pages.as_slice(),
+        [page] if page.image.starts_with("/static/promo/")
+    )
+}
+
 impl Extension for Atsumaru {
     fn get_source_info(&self) -> SourceInfo {
         SourceInfo {
@@ -210,7 +218,18 @@ impl Extension for Atsumaru {
             .ok_or_else(|| anyhow!("malformed Atsumaru chapter path: {path}"))?;
 
         let url = format!("{URL}/api/read/chapter?mangaId={manga_id}&chapterId={chapter_id}");
-        let data: PageResponse = self.get_json(&url)?;
+        let mut data: PageResponse = self.get_json(&url)?;
+
+        // Atsumaru answers a one-image "/static/promo/" page when the anonymous
+        // read limit is hit. The site's own client hits the app download
+        // endpoint once to refresh the limit and retries (upstream 1.6.28).
+        if is_promo(&data) {
+            let _ = self.client.fetch_text(&format!("{URL}/api/android/download"));
+            data = self.get_json(&url)?;
+            if is_promo(&data) {
+                bail!("{NAME}: chapter read limit reached, try again later");
+            }
+        }
 
         Ok(data
             .read_chapter

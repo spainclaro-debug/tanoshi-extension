@@ -112,7 +112,7 @@ fi
 # ---------------------------------------------------------------------------
 if [ "$BUILD_ALL" = "1" ]; then
     for dir in "$SOURCES_DIR"/ported/*/ "$SOURCES_DIR"/multisrc/*/; do
-        [ -f "$dir/Cargo.toml" ] && CRATES+=("${dir%/}")
+        [ -f "$dir/Cargo.toml" ] && [ ! -f "$dir/DEPRECATED.md" ] && CRATES+=("${dir%/}")
     done
 fi
 [ "${#CRATES[@]}" -gt 0 ] || die "no crates to build"

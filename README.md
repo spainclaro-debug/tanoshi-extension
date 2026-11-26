@@ -44,14 +44,25 @@ with one catalog entry per site: all entries of a theme point at the same `.so`,
 plugin selects its site configuration from the installed file name at runtime. Installing
 one catalog entry still installs one extension (one Tanoshi source).
 
-The catalog currently contains **337 installable entries**: 24 individual/upstream
-extensions (including the adult gallery ports BuonDua, CosplayTele, Everia.club, FoamGirl,
-Junmeitu, MissKon, Mitaku, OSOSEDKI, Photos18, RokuHentai and the Tanoshi/Keiyoushi
-sources) and 313 verified theme sources (Madara 95, MangaThemesia 70, GalleryAdults 54,
-HentaiHand 38, ZeistManga 24, MangaCatalog 17, Keyoapp 6, Masonry 7, Kemono 2), of which
-**183 are NSFW/18+** sources. The catalog includes **NSFW / 18+ sources**; they are reported as NSFW by the
-server. Only sites that were verified end-to-end against the live site (listings,
-details, chapters, pages, image download) are listed.
+The catalog currently contains **439 installable entries** against the
+Keiyoushi index of **2026-11-27**: 23 individual/upstream extensions (including the adult
+gallery ports BuonDua, CosplayTele, Everia.club, FoamGirl, Junmeitu, MissKon, Mitaku,
+OSOSEDKI, Photos18, RokuHentai and the Tanoshi/Keiyoushi sources) and **416 verified
+theme sources** (Madara 116, MangaThemesia 74, GalleryAdults 62, HentaiHand 38,
+ZeistManga 26, MangaCatalog 17, GigaViewer 17, Mangaverse 14, YiiManga 11, YiiMadara 11,
+Masonry 7, Keyoapp 6, PizzaReader 6, Foolslide 4, WPComics 3, Kemono 2, InitManga 2), of
+which **219 are NSFW/18+** sources. The catalog includes **NSFW / 18+ sources**; they are
+reported as NSFW by the server. Only sites that were verified end-to-end against the live
+site (listings, details, chapters, pages, image download) are listed.
+
+Recent upstream-refresh notes (2026-11-27): Atsumaru updated for its reader promo-limit
+change (1.6.28), MangaDex feed fixed after its `includeExternalUrl` API change (external
+chapters are skipped; titles whose chapters are all external show no readable chapters),
+BuonDua galleries are split into 20-image pages so reading fits the server's metadata
+timeout, and Madara/themes were re-verified and expanded from the new index. **MadaraDex
+was removed**: its reader now requires a Cloudflare Turnstile/WebView challenge, which a
+headless plugin cannot complete. ComicIViewer is implemented but not published — all its
+sites geo-block non-Japanese networks, so it could not be verified here.
 
 > **Install in batches.** Every installed extension starts its own worker process inside
 > the server. Installing hundreds of extensions at once can exhaust a phone's memory;

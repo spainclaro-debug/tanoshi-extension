@@ -62,6 +62,31 @@ pub struct Site {
     /// `inline` (default), `ajax`, `admin` or `ajax_paginated`.
     #[serde(default = "default_chapters")]
     pub chapters: String,
+    /// Query parameter of the paginated chapter ajax endpoint (`t` by default,
+    /// MadaraDex-style sites override it).
+    #[serde(default = "default_ajax_param")]
+    pub ajax_param: String,
+    /// Optional per-site CSS overrides for the theme's default selectors.
+    #[serde(default)]
+    pub archive_selector: Option<String>,
+    #[serde(default)]
+    pub archive_link: Option<String>,
+    #[serde(default)]
+    pub title_selector: Option<String>,
+    #[serde(default)]
+    pub author_selector: Option<String>,
+    #[serde(default)]
+    pub genre_selector: Option<String>,
+    #[serde(default)]
+    pub status_selector: Option<String>,
+    #[serde(default)]
+    pub description_selector: Option<String>,
+    #[serde(default)]
+    pub cover_selector: Option<String>,
+    #[serde(default)]
+    pub chapter_selector: Option<String>,
+    #[serde(default)]
+    pub pages_selector: Option<String>,
 }
 
 fn default_string_en() -> String {
@@ -75,6 +100,9 @@ fn default_listing() -> String {
 }
 fn default_chapters() -> String {
     "inline".to_string()
+}
+fn default_ajax_param() -> String {
+    "t".to_string()
 }
 
 impl Site {
@@ -326,7 +354,7 @@ impl Madara {
         let url = self.site.detail_url(slug);
         let document = self.get_page(&url)?;
 
-        if parse::has_chapters(&document) {
+        if parse::has_chapters(&self.site, &document) {
             return Ok(parse::chapters(&self.site, &document));
         }
 
@@ -350,16 +378,29 @@ impl Madara {
                 chapters = parse::chapters(&self.site, &fragment);
             }
             "ajax_paginated" => {
+                let mut seen_paths: Vec<String> = Vec::new();
                 for page in 1..=50 {
-                    let ajax = format!("{}/ajax/chapters/?t={page}", url.trim_end_matches('/'));
+                    let ajax = format!(
+                        "{}/ajax/chapters/?{}={page}",
+                        url.trim_end_matches('/'),
+                        self.site.ajax_param
+                    );
                     let fragment = self.post(&ajax, &[])?;
                     let page_chapters = parse::chapters(&self.site, &fragment);
-                    if page_chapters.is_empty()
-                        || page_chapters.first().map(|c| &c.path) == chapters.last().map(|c| &c.path)
-                    {
+                    let mut new_chapters = 0usize;
+                    for chapter in page_chapters {
+                        if seen_paths.contains(&chapter.path) {
+                            continue;
+                        }
+                        seen_paths.push(chapter.path.clone());
+                        chapters.push(chapter);
+                        new_chapters += 1;
+                    }
+                    // Sites that ignore the pagination parameter return the same
+                    // list forever; stop as soon as a page adds nothing new.
+                    if new_chapters == 0 {
                         break;
                     }
-                    chapters.extend(page_chapters);
                 }
             }
             _ => {}
@@ -381,6 +422,17 @@ impl Madara {
                 }
             }
         }
+        // A fallback mode can re-add chapters already collected above.
+        let mut seen: Vec<String> = Vec::new();
+        chapters.retain(|chapter| {
+            if seen.contains(&chapter.path) {
+                false
+            } else {
+                seen.push(chapter.path.clone());
+                true
+            }
+        });
+
         if chapters.is_empty() {
             log::warn!("{NAME}: no chapters found for {} ({})", self.site.key, url);
         }

@@ -1,0 +1,72 @@
+[
+ {
+  "key": "pizzareader-hniscantrad",
+  "name": "HNI-Scantrad",
+  "url": "https://hni-scantrad.net",
+  "id": 4972198006998831006,
+  "lang": "all",
+  "nsfw": false,
+  "icon": "https://hni-scantrad.net/favicon.ico",
+  "slug": "hniscantrad"
+ },
+ {
+  "key": "pizzareader-bluesolo",
+  "name": "Blue Solo",
+  "url": "https://bluesolo.org",
+  "id": 2095949455655924623,
+  "lang": "fr",
+  "nsfw": false,
+  "icon": "https://bluesolo.org/favicon.ico",
+  "slug": "bluesolo"
+ },
+ {
+  "key": "pizzareader-mangacorporation",
+  "name": "Manga-Corporation",
+  "url": "https://manga-corporation.com",
+  "id": 1528177119657303302,
+  "lang": "fr",
+  "nsfw": false,
+  "icon": "https://manga-corporation.com/favicon.ico",
+  "slug": "mangacorporation"
+ },
+ {
+  "key": "pizzareader-gto",
+  "name": "GTO The Great Site",
+  "url": "https://reader.gtothegreatsite.net",
+  "id": 2773063800266255222,
+  "lang": "it",
+  "nsfw": false,
+  "icon": "https://reader.gtothegreatsite.net/favicon.ico",
+  "slug": "gto"
+ },
+ {
+  "key": "pizzareader-lupiteam",
+  "name": "LupiTeam",
+  "url": "https://lupiteam.net",
+  "id": 148102640598931038,
+  "lang": "it",
+  "nsfw": false,
+  "icon": "https://lupiteam.net/favicon.ico",
+  "slug": "lupiteam"
+ },
+ {
+  "key": "pizzareader-phoenixscans",
+  "name": "Phoenix Scans",
+  "url": "https://www.phoenixscans.com",
+  "id": 6272882172599295519,
+  "lang": "it",
+  "nsfw": false,
+  "icon": "https://www.phoenixscans.com/favicon.ico",
+  "slug": "phoenixscans"
+ },
+ {
+  "key": "pizzareader-tuttoanimemanga",
+  "name": "TuttoAnimeManga",
+  "url": "https://tuttoanimemanga.net",
+  "id": 2102507871480604746,
+  "lang": "it",
+  "nsfw": false,
+  "icon": "https://tuttoanimemanga.net/favicon.ico",
+  "slug": "tuttoanimemanga"
+ }
+]

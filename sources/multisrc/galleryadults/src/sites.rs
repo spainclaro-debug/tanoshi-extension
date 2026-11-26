@@ -61,6 +61,16 @@ pub fn mangalang(site: &Site) -> &'static str {
             "zh" => "chinese",
             _ => "",
         },
+        "hentaiclap" => match site.lang.as_str() {
+            "en" => "english",
+            "ja" => "japanese",
+            "es" => "spanish",
+            "fr" => "french",
+            "ko" => "korean",
+            "de" => "german",
+            "ru" => "russian",
+            _ => "",
+        },
         _ => "",
     }
 }
@@ -68,7 +78,7 @@ pub fn mangalang(site: &Site) -> &'static str {
 fn supports_latest(site: &Site) -> bool {
     match site.slug.as_str() {
         "hentainame" | "nhentaiwebsite" => false,
-        "asmhentai" | "hentaienvy" | "hentaifox" => !mangalang(site).is_empty(),
+        "asmhentai" | "hentaienvy" | "hentaifox" | "hentaiclap" => !mangalang(site).is_empty(),
         _ => true,
     }
 }
@@ -210,7 +220,7 @@ fn build_query_string(site: &Site, query: &str, include_lang: bool) -> String {
 
 fn basic_search_url(site: &Site, query: &str, include_lang: bool) -> String {
     let key = match site.slug.as_str() {
-        "hentaienvy" | "hentairox" | "nhentaixxx" => "key",
+        "hentaienvy" | "hentairox" | "nhentaixxx" | "hentaiclap" => "key",
         _ => "q",
     };
     let encoded = urlencoding::encode(&build_query_string(site, query, include_lang)).into_owned();
@@ -302,6 +312,16 @@ fn search_url_internal(site: &Site, page: i64, query: &str, multi: bool) -> Stri
             let encoded = urlencoding::encode(query).into_owned();
             add_page_uri(&format!("{}/search?q={encoded}", base(site)), page)
         }
+        "hentaiclap" => {
+            // HentaiClap mirrors the theme's basic search (`/search/?key=…`),
+            // but an empty query is routed to the popular listing like the
+            // theme does (no genre filter support in this plugin).
+            if query.is_empty() {
+                popular_url(site, page)
+            } else {
+                add_page_uri(&basic_search_url(site, query, false), page)
+            }
+        }
         _ => add_page_uri(&basic_search_url(site, query, !multi), page),
     }
 }
@@ -325,6 +345,7 @@ fn cover_selector(slug: &str) -> &'static str {
         "hentainame" | "nhentaito" | "nhentaiwebsite" => "#cover img",
         "hentairox" => ".hr-gallery-cover img",
         "hentaizap" => ".hz-gallery-cover img",
+        "hentaiclap" => ".gt_cover img",
         _ => ".cover img",
     }
 }
@@ -576,6 +597,63 @@ pub fn pages(
             let html = get(&absolute(site, path))?;
             let total = info_total_pages(&html, "#info");
             cover_dir_pages(&html, site, "#cover img", total)
+        }
+        "hentaiclap" => {
+            // The reader at /read/<id>/1/ embeds every page's type/size in
+            // `var g_th = {"1":"w,1280,1899",…}`; images live on the
+            // "m<server>.<host>" CDN under <image_dir>/<gallery_id>.
+            let id = gallery_id(path);
+            let html = get(&format!("{}/read/{id}/1/", base(site)))?;
+            let load_dir = parse::input_value(&html, "image_dir").unwrap_or_default();
+            let load_id = parse::input_value(&html, "gallery_id").unwrap_or_default();
+            if load_dir.is_empty() || load_id.is_empty() {
+                return Err(anyhow!("{}: image_dir/gallery_id inputs missing", site.slug));
+            }
+            let server = parse::input_value(&html, "server_id")
+                .filter(|value| !value.trim().is_empty())
+                .map(|number| format!("m{}.{}", number.trim(), host(site)))
+                .or_else(|| cover_host(&html, site))
+                .ok_or_else(|| anyhow!("{}: image server not found", site.slug))?;
+            let images_uri = format!("https://{server}/{load_dir}/{load_id}");
+            let mut entries: Vec<(i64, String)> = Vec::new();
+            for script in parse::select(&html, "script") {
+                let data = script.text().collect::<String>();
+                let Some(rest) = data.split("var g_th = ").nth(1) else {
+                    continue;
+                };
+                let Some(raw) = rest.split(';').next() else {
+                    continue;
+                };
+                let Ok(value) = serde_json::from_str::<Value>(raw.trim()) else {
+                    continue;
+                };
+                let Some(object) = value.as_object() else {
+                    continue;
+                };
+                for (number, info) in object {
+                    let Ok(index) = number.parse::<i64>() else {
+                        continue;
+                    };
+                    let text = match info {
+                        Value::String(text) => text.clone(),
+                        other => other.to_string(),
+                    };
+                    let code = text.split(',').next().unwrap_or("").trim_matches('"');
+                    let ext = match code {
+                        "p" => "png",
+                        "b" => "bmp",
+                        "g" => "gif",
+                        "w" => "webp",
+                        _ => "jpg",
+                    };
+                    entries.push((index, format!("{images_uri}/{index}.{ext}")));
+                }
+                if !entries.is_empty() {
+                    break;
+                }
+            }
+            entries.sort_by_key(|(index, _)| *index);
+            Ok(entries.into_iter().map(|(_, url)| url).collect())
         }
         _ => Err(anyhow!("{}: page list not implemented", site.slug)),
     }

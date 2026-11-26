@@ -21,6 +21,20 @@ fn selector(value: &str) -> Selector {
     Selector::parse(value).expect("static selector")
 }
 
+/// Parse a selector coming from `sites.json`. Site configs may carry Jsoup-only
+/// extensions (`:contains(...)`, `:containsOwn(...)`) that the `scraper` crate
+/// does not implement; those are skipped and the caller falls back to the
+/// theme's default selector instead of panicking.
+fn site_selector(value: &str) -> Option<Selector> {
+    match Selector::parse(value) {
+        Ok(selector) => Some(selector),
+        Err(error) => {
+            log::warn!("ignoring unsupported site selector {value:?}: {error}");
+            None
+        }
+    }
+}
+
 /// Extract the manga slug from a stored path or a full URL.
 pub fn slug(path: &str) -> String {
     let trimmed = path.trim().trim_end_matches('/');
@@ -65,6 +79,14 @@ fn image_src(img: &ElementRef<'_>) -> Option<String> {
         .find(|value| !value.contains("dflazy") && !value.starts_with("data:"))
 }
 
+fn first_text(document: &Html, selector_text: &str) -> Option<String> {
+    document
+        .select(&selector(selector_text))
+        .next()
+        .map(|element| text_of(&element))
+        .filter(|text| !text.is_empty())
+}
+
 fn absolute(site: &Site, url: &str) -> String {
     let url = url.trim();
     if url.starts_with("http") {
@@ -75,15 +97,52 @@ fn absolute(site: &Site, url: &str) -> String {
 }
 
 /// Parse the manga cards from an archive listing fragment for `site`.
-pub fn archive_items(site: &Site, fragment: &Html) -> Vec<MangaInfo> {
-    let mut out: Vec<MangaInfo> = Vec::new();
+/// Card selectors used by the theme for archive items, with a per-site override.
+fn card_selectors(site: &Site) -> Vec<&str> {
+    match site.archive_selector.as_deref() {
+        Some(custom) if site_selector(custom).is_some() => vec![custom],
+        Some(_) => CARD_SELECTORS.to_vec(),
+        None => CARD_SELECTORS.to_vec(),
+    }
+}
 
-    for card_selector in CARD_SELECTORS {
+/// Link selector inside an archive card.
+fn card_link_selector(site: &Site) -> &str {
+    match site.archive_link.as_deref() {
+        Some(custom) if site_selector(custom).is_some() => custom,
+        _ => ".post-title a",
+    }
+}
+
+/// Parse the manga cards from an archive listing or search page.
+pub fn archive_items(site: &Site, fragment: &Html) -> Vec<MangaInfo> {
+    let mut out: Vec<MangaInfo> = archive_items_with(site, fragment, &card_selectors(site));
+    if out.is_empty() {
+        // Custom card selectors can be wrong on a site that actually renders the
+        // default theme cards; fall back to the theme selectors.
+        let fallback: Vec<&str> = CARD_SELECTORS.to_vec();
+        if site.archive_selector.is_some() {
+            out = archive_items_with(site, fragment, &fallback);
+        }
+    }
+    out
+}
+
+fn archive_items_with(site: &Site, fragment: &Html, selectors: &[&str]) -> Vec<MangaInfo> {
+    let mut out: Vec<MangaInfo> = Vec::new();
+    let link_selector = card_link_selector(site);
+
+    for card_selector in selectors {
         let cards = selector(card_selector);
         let mut found_any = false;
 
         for card in fragment.select(&cards) {
-            let Some(link) = card.select(&selector(".post-title a")).next() else {
+            let link = card
+                .select(&selector(link_selector))
+                .next()
+                .or_else(|| card.select(&selector(".post-title a")).next())
+                .or_else(|| card.select(&selector("a[href]")).next());
+            let Some(link) = link else {
                 continue;
             };
             let Some(href) = attr(&link, "href") else {
@@ -128,7 +187,13 @@ pub fn archive_items(site: &Site, fragment: &Html) -> Vec<MangaInfo> {
 }
 
 /// Whether the document already carries an inline chapter list.
-pub fn has_chapters(document: &Html) -> bool {
+pub fn has_chapters(site: &Site, document: &Html) -> bool {
+    let custom = site.chapter_selector.as_deref().and_then(site_selector);
+    if let Some(selector) = custom {
+        if document.select(&selector).next().is_some() {
+            return true;
+        }
+    }
     document
         .select(&selector("li.wp-manga-chapter > a"))
         .next()
@@ -137,49 +202,99 @@ pub fn has_chapters(document: &Html) -> bool {
 
 /// Parse a manga detail page.
 pub fn manga_detail(site: &Site, document: &Html, slug: &str) -> MangaInfo {
-    let title = document
-        .select(&selector("div.post-title h1"))
-        .next()
-        .map(|element| text_of(&element))
-        .filter(|title| !title.is_empty())
+    let title = site
+        .title_selector
+        .as_deref()
+        .and_then(site_selector)
+        .and_then(|sel| {
+            document
+                .select(&sel)
+                .next()
+                .map(|element| text_of(&element))
+                .filter(|text| !text.is_empty())
+        })
+        .or_else(|| first_text(document, "div.post-title h1"))
         .unwrap_or_else(|| slug.replace('-', " "));
 
     let mut author: Vec<String> = Vec::new();
-    for author_selector in ["div.author-content > a", "div.manga-authors > a"] {
+    let author_selectors: Vec<&str> = match site.author_selector.as_deref() {
+        Some(custom) if site_selector(custom).is_some() => vec![custom],
+        _ => vec!["div.author-content > a", "div.manga-authors > a"],
+    };
+    for author_selector in author_selectors {
         for element in document.select(&selector(author_selector)) {
             let name = text_of(&element);
             if !name.is_empty() && !author.contains(&name) {
                 author.push(name);
             }
         }
+        if !author.is_empty() {
+            break;
+        }
     }
 
-    let cover_url = document
-        .select(&selector("div.summary_image img"))
-        .next()
-        .and_then(|img| image_src(&img))
+    let cover_selectors: Vec<&str> = match site.cover_selector.as_deref() {
+        Some(custom) if site_selector(custom).is_some() => vec![custom],
+        _ => vec!["div.summary_image img"],
+    };
+    let cover_url = cover_selectors
+        .iter()
+        .find_map(|sel| {
+            document
+                .select(&selector(sel))
+                .next()
+                .and_then(|img| image_src(&img))
+        })
         .map(|src| absolute(site, &src))
         .unwrap_or_default();
 
     let mut genre: Vec<String> = Vec::new();
-    for element in document.select(&selector("div.genres-content a")) {
-        let name = text_of(&element);
-        if !name.is_empty() && !genre.contains(&name) {
-            genre.push(name);
+    let genre_selectors: Vec<&str> = match site.genre_selector.as_deref() {
+        Some(custom) if site_selector(custom).is_some() => vec![custom],
+        _ => vec!["div.genres-content a"],
+    };
+    for genre_selector in genre_selectors {
+        for element in document.select(&selector(genre_selector)) {
+            let name = text_of(&element);
+            if !name.is_empty() && !genre.contains(&name) {
+                genre.push(name);
+            }
+        }
+        if !genre.is_empty() {
+            break;
         }
     }
 
-    let description = document
-        .select(&selector(
-            "div.description-summary div.summary__content, div.summary_content div.post-content_item > h5 + div, div.summary_content div.manga-excerpt",
-        ))
-        .next()
-        .map(|element| text_of(&element))
-        .filter(|text| !text.is_empty());
+    let description = match site
+        .description_selector
+        .as_deref()
+        .filter(|custom| site_selector(custom).is_some())
+    {
+        Some(custom) => first_text(document, custom),
+        None => document
+            .select(&selector(
+                "div.description-summary div.summary__content, div.summary_content div.post-content_item > h5 + div, div.summary_content div.manga-excerpt, div.manga-summary",
+            ))
+            .next()
+            .map(|element| text_of(&element))
+            .filter(|text| !text.is_empty()),
+    };
 
     // `:contains()` is a Jsoup extension that `scraper` does not implement, so
     // find the info row whose heading reads "Status" by hand.
-    let status = find_summary_content(document, "status").and_then(|value| normalize_status(&value));
+    let status = match site
+        .status_selector
+        .as_deref()
+        .filter(|custom| site_selector(custom).is_some())
+    {
+        Some(custom) => match first_text(document, custom) {
+            // A custom status selector that matched nothing falls back to the
+            // generic summary row.
+            Some(value) => normalize_status(&value),
+            None => find_summary_content(document, "status").and_then(|value| normalize_status(&value)),
+        },
+        None => find_summary_content(document, "status").and_then(|value| normalize_status(&value)),
+    };
 
     MangaInfo {
         source_id: site.id,
@@ -218,9 +333,20 @@ pub fn chapters(site: &Site, document: &Html) -> Vec<ChapterInfo> {
     // Scope strictly to the manga's own chapter list: unscoped
     // `.chapter-item .chapter > a` also matches the site's "latest releases"
     // widget, which points at other manga.
-    for link in document.select(&selector(
-        "li.wp-manga-chapter > a, .listing-chapters_wrap .chapter-item .chapter > a",
-    )) {
+    let chapter_selector = match site.chapter_selector.as_deref() {
+        Some(custom) if site_selector(custom).is_some() => custom,
+        _ => "li.wp-manga-chapter > a, .listing-chapters_wrap .chapter-item .chapter > a",
+    };
+    for element in document.select(&selector(chapter_selector)) {
+        // Matched nodes can be the anchors themselves or list items wrapping one.
+        let link = if element.value().name() == "a" {
+            element
+        } else {
+            let Some(inner) = element.select(&selector("a[href]")).next() else {
+                continue;
+            };
+            inner
+        };
         let Some(href) = attr(&link, "href") else {
             continue;
         };
@@ -282,9 +408,11 @@ pub fn chapter_pages(site: &Site, document: &Html) -> anyhow::Result<Vec<String>
     }
 
     let mut out: Vec<String> = Vec::new();
-    for img in document.select(&selector(
-        "div.reading-content div.page-break img, div.reading-content img",
-    )) {
+    let page_selector = match site.pages_selector.as_deref() {
+        Some(custom) if site_selector(custom).is_some() => custom,
+        _ => "div.reading-content div.page-break img, div.reading-content img",
+    };
+    for img in document.select(&selector(page_selector)) {
         if let Some(src) = image_src(&img) {
             let src = absolute(site, &src);
             if !out.contains(&src) {

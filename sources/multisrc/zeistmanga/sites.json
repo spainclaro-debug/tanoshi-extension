@@ -41,7 +41,9 @@
     "chapter_feed_mode": "label_attr",
     "feed_label_selector": "[data-label]",
     "feed_label_attr": "data-label",
-    "pages_selector": "#cvOriginal"
+    "pages_selector": "#cvOriginal",
+    "popular_selector": "div.PopularPosts figure",
+    "detail_genres": ".cv-genres-above-story > a[rel=tag]"
   },
   {
     "key": "zeistmanga-darkroomfansub",
@@ -270,6 +272,31 @@
     "nsfw": false,
     "icon": "https://icons.duckduckgo.com/ip3/manga-ai-land.blogspot.com.ico",
     "chapter_category": "فصل"
+  },
+  {
+    "key": "zeistmanga-murim",
+    "name": "Murim",
+    "url": "https://murim-manga.blogspot.com",
+    "id": 4966914277555229831,
+    "lang": "ar",
+    "nsfw": false,
+    "icon": "https://icons.duckduckgo.com/ip3/murim-manga.blogspot.com.ico",
+    "supports_latest": false
+  },
+  {
+    "key": "zeistmanga-murimscan",
+    "name": "MurimScan",
+    "url": "https://www.murimscans.site",
+    "id": 5524031489110351257,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://icons.duckduckgo.com/ip3/www.murimscans.site.ico",
+    "supports_latest": false,
+    "detail_selector": "main",
+    "detail_desc": ".entry-content",
+    "detail_genres": "h1.entry-title ~ div a[rel=tag]",
+    "detail_status": "h1.entry-title + div > span:nth-child(3)",
+    "pages_selector": ".chapter-raw-content"
   },
   {
     "key": "zeistmanga-pinkrosa",

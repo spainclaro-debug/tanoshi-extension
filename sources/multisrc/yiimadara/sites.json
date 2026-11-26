@@ -1,0 +1,192 @@
+[
+ {
+  "key": "yiimadara-manga18fx",
+  "name": "Manga18fx",
+  "url": "https://manga18fx.com",
+  "id": 5575864808495704378,
+  "lang": "all",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manga18fx.com.ico",
+  "manga_path": "manga",
+  "raw_path": "manhwa-raw",
+  "popular_mode": "hot_manga",
+  "latest_path": "page",
+  "sort_options": [
+   [
+    "Default",
+    ""
+   ],
+   [
+    "Newest",
+    "latest"
+   ],
+   [
+    "Rating",
+    "rating"
+   ],
+   [
+    "Most views",
+    "views"
+   ]
+  ]
+ },
+ {
+  "key": "yiimadara-manga18fx-en",
+  "name": "Manga18fx",
+  "url": "https://manga18fx.com",
+  "id": 3157287889751723714,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manga18fx.com.ico",
+  "manga_path": "manga",
+  "raw_path": "manhwa-raw",
+  "popular_mode": "hot_manga",
+  "latest_path": "page",
+  "sort_options": [
+   [
+    "Default",
+    ""
+   ],
+   [
+    "Newest",
+    "latest"
+   ],
+   [
+    "Rating",
+    "rating"
+   ],
+   [
+    "Most views",
+    "views"
+   ]
+  ]
+ },
+ {
+  "key": "yiimadara-manga18me",
+  "name": "Manga18.me",
+  "url": "https://manga18.me",
+  "id": 1353606378087565589,
+  "lang": "all",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manga18.me.ico",
+  "manga_path": "manga",
+  "directory_path": "manga",
+  "raw_path": "manhwa-raw"
+ },
+ {
+  "key": "yiimadara-manga18me-en",
+  "name": "Manga18.me",
+  "url": "https://manga18.me",
+  "id": 6244055465910932489,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manga18.me.ico",
+  "manga_path": "manga",
+  "directory_path": "manga",
+  "raw_path": "manhwa-raw"
+ },
+ {
+  "key": "yiimadara-mangadass",
+  "name": "Manga Dass",
+  "url": "https://mangadass.com",
+  "id": 5571661567325096882,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/mangadass.com.ico",
+  "manga_path": "manga",
+  "directory_path": "manga",
+  "raw_path": "raw-manhwa",
+  "raw_entries": "SHOW"
+ },
+ {
+  "key": "yiimadara-mangadna",
+  "name": "MangaDNA",
+  "url": "https://mangadna.com",
+  "id": 6255493077716027174,
+  "lang": "all",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/mangadna.com.ico",
+  "manga_path": "manga",
+  "directory_path": "manga",
+  "raw_path": "manhwa-raw",
+  "directory_paginated": true
+ },
+ {
+  "key": "yiimadara-mangadna-en",
+  "name": "MangaDNA",
+  "url": "https://mangadna.com",
+  "id": 5181311401760417052,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/mangadna.com.ico",
+  "manga_path": "manga",
+  "directory_path": "manga",
+  "raw_path": "manhwa-raw",
+  "directory_paginated": true
+ },
+ {
+  "key": "yiimadara-manhwa18cc",
+  "name": "Manhwa18.cc",
+  "url": "https://manhwa18.cc",
+  "id": 993336618407081332,
+  "lang": "all",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwa18.cc.ico",
+  "manga_path": "webtoon",
+  "directory_path": "webtoons",
+  "raw_path": "raw"
+ },
+ {
+  "key": "yiimadara-manhwa18cc-en",
+  "name": "Manhwa18.cc",
+  "url": "https://manhwa18.cc",
+  "id": 4841602236575491202,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwa18.cc.ico",
+  "manga_path": "webtoon",
+  "directory_path": "webtoons",
+  "raw_path": "raw"
+ },
+ {
+  "key": "yiimadara-manhwa18cc-ko",
+  "name": "Manhwa18.cc",
+  "url": "https://manhwa18.cc",
+  "id": 6864643444164576223,
+  "lang": "ko",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwa18.cc.ico",
+  "manga_path": "webtoon",
+  "directory_path": "raw",
+  "raw_path": "raw"
+ },
+ {
+  "key": "yiimadara-manhwaus",
+  "name": "ManhwaUS",
+  "url": "https://manhwaus.net",
+  "id": 3074048504222281188,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwaus.net.ico",
+  "manga_path": "webtoon",
+  "directory_path": "webtoons",
+  "page_segment": true,
+  "trailing_slash": true,
+  "search_param": "s",
+  "raw_path": "raw"
+ },
+ {
+  "key": "yiimadara-readmanga18",
+  "name": "ReadManga18",
+  "url": "https://readmanga18.com",
+  "id": 8341261297497729714,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/readmanga18.com.ico",
+  "manga_path": "manga",
+  "directory_path": "manga",
+  "trailing_slash": true,
+  "search_param": "s",
+  "raw_path": "raw"
+ }
+]

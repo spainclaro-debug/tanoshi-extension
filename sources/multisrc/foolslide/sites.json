@@ -1,0 +1,112 @@
+[
+ {
+  "key": "foolslide-seinagi-en",
+  "name": "Seinagi",
+  "url": "https://reader.seinagi.org.es",
+  "id": 89967806248598714,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://reader.seinagi.org.es/favicon.ico",
+  "modifier": ""
+ },
+ {
+  "key": "foolslide-seinagi-online-es",
+  "name": "Seinagi",
+  "url": "https://online.seinagi.org.es",
+  "id": 7420083686986747493,
+  "lang": "es",
+  "nsfw": false,
+  "icon": "https://online.seinagi.org.es/favicon.ico",
+  "modifier": ""
+ },
+ {
+  "key": "foolslide-seinagi-adulto-es",
+  "name": "Seinagi Adulto",
+  "url": "https://adulto.seinagi.org.es",
+  "id": 6038504732416624502,
+  "lang": "es",
+  "nsfw": false,
+  "icon": "https://adulto.seinagi.org.es/favicon.ico",
+  "modifier": ""
+ },
+ {
+  "key": "foolslide-deathtollscans-en",
+  "name": "Death Toll Scans",
+  "url": "https://reader.deathtollscans.net",
+  "id": 4722346859737894698,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://reader.deathtollscans.net/favicon.ico",
+  "modifier": ""
+ },
+ {
+  "key": "foolslide-mangatellers-en",
+  "name": "Mangatellers",
+  "url": "https://reader.mangatellers.gr",
+  "id": 3478835885302345699,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://reader.mangatellers.gr/favicon.ico",
+  "modifier": ""
+ },
+ {
+  "key": "foolslide-lolivault-es",
+  "name": "Lolivault",
+  "url": "https://lector.lolivault.net",
+  "id": 1420213267345607410,
+  "lang": "es",
+  "nsfw": true,
+  "icon": "https://lector.lolivault.net/favicon.ico",
+  "modifier": ""
+ },
+ {
+  "key": "foolslide-menudofansub-es",
+  "name": "Menudo-Fansub",
+  "url": "https://www.menudo-fansub.com",
+  "id": 3505996597464989970,
+  "lang": "es",
+  "nsfw": false,
+  "icon": "https://www.menudo-fansub.com/favicon.ico",
+  "modifier": "/slide"
+ },
+ {
+  "key": "foolslide-noranofansub-es",
+  "name": "Nora no Fansub",
+  "url": "https://www.noranofansub.com",
+  "id": 7799054035626535709,
+  "lang": "es",
+  "nsfw": false,
+  "icon": "https://www.noranofansub.com/favicon.ico",
+  "modifier": ""
+ },
+ {
+  "key": "foolslide-pzykosis666hfansub-es",
+  "name": "Pzykosis666HFansub",
+  "url": "https://lector.pzykosis666hfansub.com",
+  "id": 6241339222563280170,
+  "lang": "es",
+  "nsfw": true,
+  "icon": "https://lector.pzykosis666hfansub.com/favicon.ico",
+  "modifier": ""
+ },
+ {
+  "key": "foolslide-juinjutsuteamreader-it",
+  "name": "Juin Jutsu Team Reader",
+  "url": "https://www.juinjutsureader.ovh",
+  "id": 1779918793601923139,
+  "lang": "it",
+  "nsfw": false,
+  "icon": "https://www.juinjutsureader.ovh/favicon.ico",
+  "modifier": ""
+ },
+ {
+  "key": "foolslide-nifteam-it",
+  "name": "NIFTeam",
+  "url": "https://read-nifteam.info",
+  "id": 7816508865953731299,
+  "lang": "it",
+  "nsfw": false,
+  "icon": "https://read-nifteam.info/favicon.ico",
+  "modifier": "/slide"
+ }
+]

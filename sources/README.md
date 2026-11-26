@@ -12,7 +12,7 @@ into the `aarch64-linux-android` plugins shipped in [`../android/extensions/plug
 
 ```
 sources/
-├── multisrc/           # one crate per shared Keiyoushi theme (Madara, MangaThemesia, …)
+├── multisrc/           # one crate per shared Keiyoushi theme (Madara, MangaThemesia, GalleryAdults, GigaViewer, …)
 │   └── <theme>/        # Cargo.toml, sites.json, verified.json, src/
 ├── ported/
 │   ├── atsumaru/       # Atsumaru  (id 2327480808438768017)

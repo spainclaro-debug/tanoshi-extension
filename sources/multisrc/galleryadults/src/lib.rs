@@ -1,6 +1,6 @@
 //! **GalleryAdults multisrc** — one Rust plugin covering every Keiyoushi
-//! `galleryadults`-theme source (`lib-multisrc/galleryadults`, 57 site/language
-//! entries across 11 sites).
+//! `galleryadults`-theme source (`lib-multisrc/galleryadults`, 65 site/language
+//! entries across 12 sites).
 //!
 //! A Tanoshi plugin registers a single source, so this binary is published once
 //! per site in the extension catalog: every catalog entry points at the same

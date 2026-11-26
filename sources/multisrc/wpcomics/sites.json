@@ -1,0 +1,56 @@
+[
+ {
+  "key": "wpcomics-xoxocomics",
+  "name": "XOXO Comics",
+  "url": "https://xoxocomic.com",
+  "id": 2385956107618754468,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://xoxocomic.com/favicon.ico",
+  "slug": "xoxocomics",
+  "popular_url": "https://xoxocomic.com/hot-comic",
+  "latest_url": "https://xoxocomic.com/comic-update?page={page}",
+  "search_url": "https://xoxocomic.com/search-comic?keyword={q}&page={page}",
+  "page_extra": "/all"
+ },
+ {
+  "key": "wpcomics-blkomik",
+  "name": "BLKomik",
+  "url": "https://blkomik.net",
+  "id": 6821940844924519060,
+  "lang": "id",
+  "nsfw": true,
+  "icon": "https://blkomik.net/favicon.ico",
+  "slug": "blkomik",
+  "popular_url": "https://blkomik.net/hot",
+  "latest_url": "https://blkomik.net/?page={page}",
+  "search_url": "https://blkomik.net/search/manga?keyword={q}&page={page}"
+ },
+ {
+  "key": "wpcomics-raw18",
+  "name": "Raw18",
+  "url": "https://raw18.chat",
+  "id": 2238636513447052332,
+  "lang": "ja",
+  "nsfw": true,
+  "icon": "https://raw18.chat/favicon.ico",
+  "slug": "raw18",
+  "popular_url": "https://raw18.chat/hot",
+  "latest_url": "https://raw18.chat/?page={page}",
+  "search_url": "https://raw18.chat/search/manga?keyword={q}&page={page}"
+ },
+ {
+  "key": "wpcomics-luottruyen",
+  "name": "LuotTruyen",
+  "url": "https://luottruyen999.com",
+  "id": 6560112192335153780,
+  "lang": "vi",
+  "nsfw": false,
+  "icon": "https://luottruyen999.com/favicon.ico",
+  "slug": "luottruyen",
+  "popular_url": "https://luottruyen999.com/tim-truyen?status=-1&sort=10&page={page}",
+  "latest_url": "https://luottruyen999.com/tim-truyen-nang-cao?status=-1&sort=0&advancedSearch=true&page={page}",
+  "search_url": "https://luottruyen999.com/tim-truyen-nang-cao?keyword={q}&advancedSearch=true&page={page}",
+  "chapter_mode": "post"
+ }
+]

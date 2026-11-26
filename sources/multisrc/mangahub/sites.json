@@ -1,0 +1,112 @@
+[
+ {
+  "key": "mangahub-mangafoxfun-en",
+  "name": "MangaFox.fun",
+  "url": "https://mangafox.fun",
+  "id": 8144054169452081697,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://mangafox.fun/favicon.ico",
+  "source": "mf01"
+ },
+ {
+  "key": "mangahub-mangahereonl-en",
+  "name": "MangaHere.onl",
+  "url": "https://mangahere.onl",
+  "id": 3901872639081578162,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://mangahere.onl/favicon.ico",
+  "source": "mh01"
+ },
+ {
+  "key": "mangahub-mangakakalotfun-en",
+  "name": "Mangakakalot.fun",
+  "url": "https://mangakakalot.fun",
+  "id": 6491120161556233904,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://mangakakalot.fun/favicon.ico",
+  "source": "mn01"
+ },
+ {
+  "key": "mangahub-manganel-en",
+  "name": "MangaNel",
+  "url": "https://manganel.me",
+  "id": 678343830630527432,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://manganel.me/favicon.ico",
+  "source": "mn05"
+ },
+ {
+  "key": "mangahub-mangareadersite-en",
+  "name": "MangaReader.site",
+  "url": "https://mangareader.site",
+  "id": 2527199067559866087,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://mangareader.site/favicon.ico",
+  "source": "mr01"
+ },
+ {
+  "key": "mangahub-onemangainfo-en",
+  "name": "OneManga.info",
+  "url": "https://onemanga.info",
+  "id": 1622381620031536307,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://onemanga.info/favicon.ico",
+  "source": "mn02"
+ },
+ {
+  "key": "mangahub-mangahubio-en",
+  "name": "MangaHub",
+  "url": "https://mangahub.io",
+  "id": 4758858684982406533,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://mangahub.io/favicon.ico",
+  "source": "m01"
+ },
+ {
+  "key": "mangahub-mangaonlinefun-en",
+  "name": "MangaOnline.fun",
+  "url": "https://mangaonline.fun",
+  "id": 5320360676060919240,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://mangaonline.fun/favicon.ico",
+  "source": "m02"
+ },
+ {
+  "key": "mangahub-mangapandaonl-en",
+  "name": "MangaPanda.onl",
+  "url": "https://mangapanda.onl",
+  "id": 7661417715431651982,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://mangapanda.onl/favicon.ico",
+  "source": "mr02"
+ },
+ {
+  "key": "mangahub-mangatoday-en",
+  "name": "MangaToday",
+  "url": "https://mangatoday.fun",
+  "id": 868511056418443637,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://mangatoday.fun/favicon.ico",
+  "source": "m03"
+ },
+ {
+  "key": "mangahub-onemangaco-en",
+  "name": "1Manga.co",
+  "url": "https://1manga.co",
+  "id": 6314378952940608115,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://1manga.co/favicon.ico",
+  "source": "mn03"
+ }
+]

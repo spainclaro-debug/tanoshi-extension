@@ -157,6 +157,35 @@ pub fn manga_detail(document: &Html, site: &SiteConfig, url: &str) -> MangaInfo 
             }
             manga.cover_url = first_image(document, ".card-img-right", base).unwrap_or_default();
         }
+        "series2" => {
+            // New MangaCatalog layout ("series-information" pages).
+            manga.title = first_text(document, ".series-introduction h1")
+                .or_else(|| first_text(document, ".series-information h1"))
+                .or_else(|| first_text(document, "h1"))
+                .unwrap_or_default();
+            manga.description = first_text(document, ".series-description");
+            manga.cover_url = attr_of_first(document, "meta[property='og:image']", "content")
+                .or_else(|| first_image(document, ".series-cover img", base))
+                .unwrap_or_default();
+            for link in document.select(&selector("a[href*='/genres/']")) {
+                let genre = text_of(&link).trim_matches([',', ' ']).to_string();
+                if !genre.is_empty() && !manga.genre.contains(&genre) {
+                    manga.genre.push(genre);
+                }
+            }
+            manga.status = first_text(document, ".eyebrow").and_then(|value| {
+                let lower = value.to_ascii_lowercase();
+                if lower.contains("ongoing") {
+                    Some("Ongoing".to_string())
+                } else if lower.contains("finished") || lower.contains("completed") {
+                    Some("Completed".to_string())
+                } else if lower.contains("hiatus") {
+                    Some("Hiatus".to_string())
+                } else {
+                    None
+                }
+            });
+        }
         "towerofgod" => {
             manga.title = "Tower of God".to_string();
             manga.cover_url = attr_of_first(document, "meta[property='og:image']", "content")
@@ -260,6 +289,36 @@ pub fn chapters(document: &Html, site: &SiteConfig) -> Vec<ChapterInfo> {
                 push(&mut out, &mut seen, chapter(site.id, title, href, 0));
             }
         }
+        "series2" => {
+            // `ol.chapter-list li[data-chapter-entry] a[href]`; the page may list
+            // the same chapter twice (latest + full list), deduped by URL.
+            for anchor in document.select(&selector(
+                "ol.chapter-list li[data-chapter-entry] a[href], .chapter-list li[data-chapter-entry] a[href]",
+            )) {
+                let Some(href) = chapter_href(&anchor, site) else {
+                    continue;
+                };
+                let mut title = anchor
+                    .select(&selector(".chapter-row-copy"))
+                    .next()
+                    .map(|element| text_of(&element))
+                    .unwrap_or_default();
+                if title.is_empty() {
+                    title = text_of(&anchor);
+                }
+                let uploaded = anchor
+                    .select(&selector("time[datetime]"))
+                    .next()
+                    .and_then(|element| attr(&element, "datetime"))
+                    .map(|value| {
+                        chrono::DateTime::parse_from_rfc3339(&value)
+                            .map(|date| date.timestamp_millis())
+                            .unwrap_or(0)
+                    })
+                    .unwrap_or(0);
+                push(&mut out, &mut seen, chapter(site.id, title, href, uploaded));
+            }
+        }
         "aot" => {
             for column in document.select(&selector("div.w-full div.grid div.col-span-4")) {
                 let Some(link) = column.select(&selector("a")).next() else {
@@ -320,6 +379,7 @@ pub fn chapter_pages(document: &Html, site: &SiteConfig) -> Vec<String> {
         // The Tower of God layout keeps the reader images in the post body;
         // older chapters serve them from bp.blogspot.com through a lazyload
         // placeholder, the newest chapters only carry the chapter cover.
+        "series2" => "figure[data-page-slot] img, .reader-stage figure img",
         "towerofgod" => "div.entry-content img",
         _ => "img.js-page, img.pages__img",
     };

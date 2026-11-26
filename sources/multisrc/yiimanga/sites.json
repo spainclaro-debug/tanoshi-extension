@@ -1,0 +1,138 @@
+[
+ {
+  "key": "yiimanga-fourporncomic",
+  "name": "4PornComic",
+  "url": "https://4porncomic.com",
+  "id": 3992984777516935224,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/4porncomic.com.ico",
+  "manga_path": "comic",
+  "search_param": "q",
+  "popular_path": "porn-comics"
+ },
+ {
+  "key": "yiimanga-hentai20lol",
+  "name": "Hentai20 (Unoriginal)",
+  "url": "https://hentai20.lol",
+  "id": 3598862142817438721,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/hentai20.lol.ico",
+  "manga_path": "manga",
+  "popular_path": "manga-lists"
+ },
+ {
+  "key": "yiimanga-leermanhwas",
+  "name": "LeerManhwas",
+  "url": "https://leermanhwas.com",
+  "id": 8701445043633550960,
+  "lang": "es",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/leermanhwas.com.ico",
+  "manga_path": "manhwa",
+  "genre_mode": "genero"
+ },
+ {
+  "key": "yiimanga-manhwa18tx",
+  "name": "Manhwa18TX",
+  "url": "https://manhwa18tx.com",
+  "id": 1509372624702907317,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwa18tx.com.ico",
+  "manga_path": "manhwa",
+  "search_param": "q"
+ },
+ {
+  "key": "yiimanga-manhwabuddy",
+  "name": "ManhwaBuddy",
+  "url": "https://manhwabuddy.com",
+  "id": 397029358682805931,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwabuddy.com.ico",
+  "manga_path": "manhwa",
+  "popular_mode": "homepage_items",
+  "search_param": "s"
+ },
+ {
+  "key": "yiimanga-manhwaddict",
+  "name": "Manhwaddict",
+  "url": "https://manhwaddict.com",
+  "id": 562792527363909585,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwaddict.com.ico",
+  "manga_path": "manga",
+  "search_param": "q"
+ },
+ {
+  "key": "yiimanga-manhwagalaxy",
+  "name": "ManhwaGalaxy",
+  "url": "https://manhwagalaxy.com",
+  "id": 7576857265985588198,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwagalaxy.com.ico",
+  "manga_path": "manhwa",
+  "search_param": "q"
+ },
+ {
+  "key": "yiimanga-manhwaonline",
+  "name": "ManhwaOnline",
+  "url": "https://manhwaonline.org",
+  "id": 6460882153975501439,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwaonline.org.ico",
+  "manga_path": "manga",
+  "popular_path": "webtoons"
+ },
+ {
+  "key": "yiimanga-myreadingcomic",
+  "name": "MyReadingComic",
+  "url": "https://myreadingcomic.com",
+  "id": 2242106898634732967,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/myreadingcomic.com.ico",
+  "manga_path": "comic",
+  "search_param": "q",
+  "popular_path": "porn-comics"
+ },
+ {
+  "key": "yiimanga-tmomanhwa",
+  "name": "TmoManhwa",
+  "url": "https://tmomanhwa.com",
+  "id": 6910135245684799124,
+  "lang": "es",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/tmomanhwa.com.ico",
+  "manga_path": "manhwa",
+  "genre_mode": "genero"
+ },
+ {
+  "key": "yiimanga-toongodcc",
+  "name": "ToonGod (Unoriginal)",
+  "url": "https://toongod.cc",
+  "id": 339438238793535753,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/toongod.cc.ico",
+  "manga_path": "webtoon",
+  "popular_path": "webtoons",
+  "genre_mode": "segmented"
+ },
+ {
+  "key": "yiimanga-yaoiscanme",
+  "name": "YaoiScan (Unoriginal)",
+  "url": "https://yaoiscan.me",
+  "id": 2975409305226490397,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/yaoiscan.me.ico",
+  "manga_path": "read",
+  "search_param": "q"
+ }
+]

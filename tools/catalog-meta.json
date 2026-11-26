@@ -46,12 +46,6 @@
       "ported": true
     },
     {
-      "name": "madaradex",
-      "displayName": "MadaraDex",
-      "description": "MadaraDex source, ported to Rust for the Tanoshi mobile server.",
-      "ported": true
-    },
-    {
       "name": "hentainexus",
       "displayName": "HentaiNexus",
       "description": "HentaiNexus source, ported to Rust for the Tanoshi mobile server.",

@@ -1,0 +1,245 @@
+[
+  {
+    "key": "comiciviewer-comicgrowl",
+    "name": "Comic Growl",
+    "url": "https://comic-growl.com",
+    "id": 299423548273637501,
+    "lang": "all",
+    "nsfw": false,
+    "icon": "https://comic-growl.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-asacomi",
+    "name": "Asacomi",
+    "url": "https://asacomi.jp",
+    "id": 6455606609436338494,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://asacomi.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-bibibicomic",
+    "name": "Bibibi Comic",
+    "url": "https://bibibi-comic.com",
+    "id": 3726193166490568923,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://bibibi-comic.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-bigcomics",
+    "name": "Big Comics",
+    "url": "https://bigcomics.jp",
+    "id": 2944603286439592172,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://bigcomics.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-booklistastudio",
+    "name": "Booklista Studio",
+    "url": "https://studio.booklista.co.jp",
+    "id": 4993360009034397146,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://studio.booklista.co.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-comicpash",
+    "name": "Comic Pash",
+    "url": "https://comicpash.jp",
+    "id": 6626616605316433619,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://comicpash.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-comicride",
+    "name": "Comic Ride",
+    "url": "https://comicride.jp",
+    "id": 6786869574657969795,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://comicride.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-comicroombase",
+    "name": "Comic Room Base",
+    "url": "https://comic-room-base.com",
+    "id": 1887776535756811938,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://comic-room-base.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-comicryu",
+    "name": "Comic Ryu",
+    "url": "https://comic-ryu.jp",
+    "id": 1496675570830588004,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://comic-ryu.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-comirela",
+    "name": "Comirela",
+    "url": "https://comirela.com",
+    "id": 58641447023846824,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://comirela.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-hanayume",
+    "name": "Hana To Yume+",
+    "url": "https://hanayume.com",
+    "id": 6820605856874807465,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://hanayume.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-hayacomic",
+    "name": "HAYA Comic",
+    "url": "https://hayacomic.jp",
+    "id": 5820719158683766054,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://hayacomic.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-herosweb",
+    "name": "HERO'S Web",
+    "url": "https://heros-web.com",
+    "id": 6981500022236807277,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://heros-web.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-jnbooks",
+    "name": "J-N Books",
+    "url": "https://comic.j-nbooks.jp",
+    "id": 2876739237900975302,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://comic.j-nbooks.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-kimicomi",
+    "name": "KimiComi",
+    "url": "https://kimicomi.com",
+    "id": 645302785022492537,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://kimicomi.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-magkan",
+    "name": "MagKan",
+    "url": "https://kansai.mag-garden.co.jp",
+    "id": 8826192789792786070,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://kansai.mag-garden.co.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-mangabang",
+    "name": "MangaBang Comics",
+    "url": "https://comics.manga-bang.com",
+    "id": 6323380629311776595,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://comics.manga-bang.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-mangabu",
+    "name": "MangaBu",
+    "url": "https://mangabu.jp",
+    "id": 1497299793762441095,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://mangabu.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-mangalt",
+    "name": "Mangalt",
+    "url": "https://mangalt.jp",
+    "id": 1153097454471755439,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://mangalt.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-mangaspa",
+    "name": "Manga SPA",
+    "url": "https://mangaspa.nikkan-spa.jp",
+    "id": 2566686121922544500,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://mangaspa.nikkan-spa.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-mangazegra",
+    "name": "Manga Zegra",
+    "url": "https://manga-zegra.com",
+    "id": 1066937743995646358,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://manga-zegra.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-namicomic",
+    "name": "Nami Comic",
+    "url": "https://namicomic.jp",
+    "id": 1860491637286237325,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://namicomic.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-piacomic",
+    "name": "PiaComic",
+    "url": "https://piacomic.jp",
+    "id": 2932724617903419016,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://piacomic.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-rimacomiplus",
+    "name": "RimacomiPlus",
+    "url": "https://rimacomiplus.jp",
+    "id": 8784054084293367959,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://rimacomiplus.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-takecomic",
+    "name": "TakeComic",
+    "url": "https://takecomic.jp",
+    "id": 5158991361251014104,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://takecomic.jp/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-younganimal",
+    "name": "Young Animal",
+    "url": "https://younganimal.com",
+    "id": 3590997004623427971,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://younganimal.com/favicon.ico"
+  },
+  {
+    "key": "comiciviewer-youngchampion",
+    "name": "Young Champion",
+    "url": "https://youngchampion.jp",
+    "id": 162182610453532778,
+    "lang": "ja",
+    "nsfw": false,
+    "icon": "https://youngchampion.jp/favicon.ico"
+  }
+]

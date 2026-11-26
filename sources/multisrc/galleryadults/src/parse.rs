@@ -415,6 +415,21 @@ pub fn metadata(site: &Site, html: &Html) -> Vec<(String, Vec<String>)> {
                 push(label, values);
             }
         }
+        "hentaiclap" => {
+            // `ul:has(> .ri_txt:contains(Tag)) a` — each info group is a
+            // <ul> whose label is the direct-child `.ri_txt` span.
+            for container in select(html, "ul") {
+                let Some(label_element) = first_in(&container, ".ri_txt") else {
+                    continue;
+                };
+                let label = text_of(label_element);
+                let values = select_in(&container, "a")
+                    .into_iter()
+                    .map(|anchor| own_text(anchor))
+                    .collect();
+                push(label, values);
+            }
+        }
         "nhentaixxx" => {
             for container in select(html, "li.tags") {
                 let label = first_in(&container, ".text").map(text_of).unwrap_or_default();
@@ -452,6 +467,7 @@ pub fn detail(site: &Site, html: &Html, path: &str) -> MangaInfo {
         "hentainame" | "nhentaito" | "nhentaiwebsite" => "#cover img",
         "hentairox" => ".hr-gallery-cover img",
         "hentaizap" => ".hz-gallery-cover img",
+        "hentaiclap" => ".gt_cover img",
         _ => ".cover img",
     };
     let cover_url =
@@ -471,6 +487,8 @@ pub fn detail(site: &Site, html: &Html, path: &str) -> MangaInfo {
     let pages = match site.slug.as_str() {
         "asmhentai" => text_first(html, ".book_page .pages h3")
             .and_then(|text| text.split_once(':').map(|(_, value)| value.trim().to_string())),
+        "hentaiclap" => text_first(html, ".pages")
+            .map(|text| text.trim_start_matches("Pages ").trim().to_string()),
         _ => info_value(&rows, "Pages").or_else(|| {
             text_first(html, "#info > div")
                 .filter(|text| text.chars().next().is_some_and(|c| c.is_ascii_digit()))
@@ -536,6 +554,12 @@ pub fn chapter_uploaded(site: &Site, html: &Html) -> i64 {
                 .unwrap_or(0);
         }
         "nhentaixxx" => text_first(html, ".uploaded"),
+        "hentaiclap" => text_first(html, ".added").map(|text| {
+            text.strip_prefix("Uploaded ")
+                .map(str::trim)
+                .unwrap_or(&text)
+                .to_string()
+        }),
         "nhentaito" => attr_first(html, ".tags time", "datetime"),
         "nhentaiwebsite" => attr_first(html, "#info time[datetime]", "datetime"),
         "asmhentai" | "hentaienvy" | "hentaiera" | "hentaizap" | "imhentai" | "hentairox" => {
@@ -593,6 +617,7 @@ fn card_spec(site: &Site) -> (&'static str, &'static str, &'static str, &'static
         "nhentaito" => (".gallery", ".caption", "a.cover", "img"),
         "nhentaiwebsite" => (".gallery", ".caption", "a.cover", "img"),
         "nhentaixxx" => (".gallery_item, .fav_item", ".caption", "a", "img"),
+        "hentaiclap" => (".thumb", "h2", ".inner_thumb a", ".inner_thumb img"),
         _ => (".thumb", ".caption", "a", "img"),
     }
 }
@@ -773,6 +798,9 @@ fn item_lang(site: &Site, card: &ElementRef<'_>) -> Option<String> {
             }
             None
         }
+        "hentaiclap" => lang_from_href(
+            first_in(card, ".g_flg a").and_then(|flag| flag.value().attr("href")),
+        ),
         "nhentaixxx" => {
             let attr = card.value().attr("data-languages").unwrap_or("");
             let code = match site.lang.as_str() {

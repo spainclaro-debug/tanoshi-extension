@@ -37,3 +37,7 @@ plugins do not include the upstream APK/JAR artifacts.
 The upstream extensions `mangadex`, `guya`, `manhwa18cc` and `weebcentral` come
 from [`luigi311/tanoshi-extensions`](https://github.com/luigi311/tanoshi-extensions),
 which is MIT licensed.
+
+# Mangadex (upstream luigi311/tanoshi-extensions, MIT): the upstream
+# `includeExternalUrl=0` feed flag now makes MangaDex return zero chapters;
+# the vendored source uses 1 so chapter lists work again.

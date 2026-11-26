@@ -9,7 +9,7 @@ use chrono::NaiveDateTime;
 use scraper::{ElementRef, Html, Selector};
 use tanoshi_lib::prelude::{ChapterInfo, MangaInfo};
 
-use crate::{ID, URL};
+use crate::{ID, MAX_GALLERY_PAGES, URL};
 
 fn selector(value: &str) -> Selector {
     Selector::parse(value).expect("static selector")
@@ -239,14 +239,28 @@ pub fn manga_detail(document: &Html, path: &str) -> MangaInfo {
 
 /// One `Gallery` chapter per photo set: this port merges the site's pages.
 pub fn chapters(document: &Html, path: &str) -> Vec<ChapterInfo> {
-    vec![ChapterInfo {
-        source_id: ID,
-        title: "Gallery".to_string(),
-        path: site_relative(path),
-        number: 0.0,
-        scanlator: None,
-        uploaded: uploaded_millis(document),
-    }]
+    // The site paginates a gallery into 20-image pages. Upstream exposes each
+    // page as one chapter (its default "split pages" mode) so that reading a
+    // chapter never needs dozens of HTTP requests; Tanoshi's metadata timeout
+    // (30 s) makes the merged-single-chapter approach fail on big galleries.
+    let base = site_relative(path);
+    let uploaded = uploaded_millis(document);
+    let last = last_page(document).clamp(1, MAX_GALLERY_PAGES);
+    (1..=last)
+        .rev()
+        .map(|page| ChapterInfo {
+            source_id: ID,
+            title: format!("Page {page}"),
+            path: if page == 1 {
+                base.clone()
+            } else {
+                format!("{base}?page={page}")
+            },
+            number: page as f64,
+            scanlator: None,
+            uploaded,
+        })
+        .collect()
 }
 
 /// Upload time from `.article-info > small` (`HH:mm dd-MM-yyyy`), as Unix millis.

@@ -33,6 +33,14 @@
   "nsfw": false
  },
  {
+  "key": "mangathemesia-asterscans",
+  "name": "Aster Scans",
+  "url": "https://asterscans.com",
+  "id": 1931493862544259486,
+  "lang": "en",
+  "nsfw": false
+ },
+ {
   "key": "mangathemesia-athreascans",
   "name": "Athrea Scans",
   "url": "https://athreascans.com",
@@ -170,6 +178,14 @@
   "date_format": "%Y.%d.%m"
  },
  {
+  "key": "mangathemesia-hentaideck",
+  "name": "HentaiDeck",
+  "url": "https://hentaideck.com",
+  "id": 3060711657360263651,
+  "lang": "en",
+  "nsfw": true
+ },
+ {
   "key": "mangathemesia-hentaidesi",
   "name": "Hentai Desi",
   "url": "https://hentaidesi.com",
@@ -246,20 +262,22 @@
   "date_format": "%d/%m/%Y"
  },
  {
+  "key": "mangathemesia-komikstation",
+  "name": "Komik Station",
+  "url": "https://komikstation.org",
+  "id": 6148605743576635261,
+  "lang": "id",
+  "nsfw": false,
+  "chapter_date_sel": ".chapterdate",
+  "page_sel": "div#readerarea img:not(noscript img)"
+ },
+ {
   "key": "mangathemesia-komiktap",
   "name": "Komiktap",
   "url": "https://komiktap.info",
   "id": 8162933120097302217,
   "lang": "id",
   "nsfw": true
- },
- {
-  "key": "mangathemesia-koreliscans",
-  "name": "Koreli Scans",
-  "url": "https://www.nabicix.com",
-  "id": 1475942648540931708,
-  "lang": "tr",
-  "nsfw": false
  },
  {
   "key": "mangathemesia-kumapoi",
@@ -521,6 +539,14 @@
   "nsfw": false
  },
  {
+  "key": "mangathemesia-rosyscans",
+  "name": "Rosyscans",
+  "url": "https://rosyscans.com",
+  "id": 9147884000487951300,
+  "lang": "id",
+  "nsfw": false
+ },
+ {
   "key": "mangathemesia-sasangeyou",
   "name": "Sasangeyou",
   "url": "https://sasangeyou.net",
@@ -569,6 +595,14 @@
   "id": 8174267898467838103,
   "lang": "th",
   "nsfw": false
+ },
+ {
+  "key": "mangathemesia-strayfansub",
+  "name": "Stray Fansub",
+  "url": "https://strayfansub.buzz",
+  "id": 7536061906713738443,
+  "lang": "tr",
+  "nsfw": true
  },
  {
   "key": "mangathemesia-summertoon",
