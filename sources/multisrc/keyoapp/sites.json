@@ -33,29 +33,6 @@
     "detail_mode": "nyanukafe"
   },
   {
-    "key": "keyoapp-suryascans",
-    "name": "Genz Toons",
-    "url": "https://genztoons.org",
-    "id": 1061713767402958340,
-    "lang": "en",
-    "nsfw": false,
-    "icon": "https://icons.duckduckgo.com/ip3/genztoons.org.ico",
-    "variant": "classic",
-    "popular_mode": "search_page"
-  },
-  {
-    "key": "keyoapp-timelesstoons",
-    "name": "TimelessToons",
-    "url": "https://timelesstoons.org",
-    "id": 9063123408669132087,
-    "lang": "en",
-    "nsfw": false,
-    "icon": "https://icons.duckduckgo.com/ip3/timelesstoons.org.ico",
-    "variant": "classic",
-    "popular_mode": "trending2",
-    "latest_mode": "latest_poster"
-  },
-  {
     "key": "keyoapp-writerscans",
     "name": "Writer Scans",
     "url": "https://writerscans.com",

@@ -21,7 +21,8 @@
 //!
 //! Verified against both live sites.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
 use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
@@ -33,6 +34,15 @@ extension_utils::export_extension!(register, HentaiHand, NAME);
 const NAME: &str = "HentaiHand";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
+/// Details and the embedded chapter are resolved from the same API endpoint;
+/// keep the response briefly so the two calls share one request.
+const DETAIL_CACHE_TTL: Duration = Duration::from_secs(120);
+const DETAIL_CACHE_MAX: usize = 16;
+/// Plain-text queries are resolved to tag/artist/character ids (up to three
+/// lookups); remember the result so repeated searches skip those requests.
+const QUERY_CACHE_MAX: usize = 32;
+/// Bounded per-attempt backoff for flaky image CDNs.
+const IMAGE_RETRY_DELAY: Duration = Duration::from_millis(350);
 
 /// One site/source configuration from the embedded `sites.json`.
 #[derive(Clone, Debug, Deserialize)]
@@ -331,7 +341,14 @@ pub struct HentaiHand {
     site: Site,
     client: RateLimitedAgent,
     /// Cached `/api/languages` table (`slug`, `id`).
-    languages: std::sync::Mutex<Option<Vec<(String, i64)>>>,
+    languages: Mutex<Option<Vec<(String, i64)>>>,
+    /// Language ids for [`Site::lang`], derived once from `languages`.
+    lang_ids: Mutex<Option<Vec<i64>>>,
+    /// Recent `/api/comics/<slug>` bodies (`slug`, `json`, fetched-at).
+    detail_cache: Mutex<Vec<(String, String, Instant)>>,
+    /// Query -> resolved `(lookup uri, id)`; `None` marks a miss so repeated
+    /// searches for the same unknown term stay cheap.
+    query_cache: Mutex<Vec<(String, Option<(&'static str, i64)>)>>,
 }
 
 impl Default for HentaiHand {
@@ -350,7 +367,10 @@ impl Default for HentaiHand {
         Self {
             site,
             client: build_rate_limited_ureq_agent(user_agent, None),
-            languages: std::sync::Mutex::new(None),
+            languages: Mutex::new(None),
+            lang_ids: Mutex::new(None),
+            detail_cache: Mutex::new(Vec::new()),
+            query_cache: Mutex::new(Vec::new()),
         }
     }
 }
@@ -404,6 +424,12 @@ impl HentaiHand {
     /// first, in the theme's lookup order), mirroring the Kotlin theme so that
     /// a text search returns the same results.
     fn lookup_filter_id(&self, query: &str) -> Option<(&'static str, i64)> {
+        let cache_key = query.trim().to_lowercase();
+        if let Ok(cache) = self.query_cache.lock() {
+            if let Some((_, cached)) = cache.iter().find(|(key, _)| *key == cache_key) {
+                return *cached;
+            }
+        }
         for uri in ["tags", "artists", "characters"] {
             let path = format!("/api/{uri}?q={}", urlencoding::encode(query));
             let body = match self.api_get(&path) {
@@ -425,16 +451,60 @@ impl HentaiHand {
                 .iter()
                 .find(|item| item.name.eq_ignore_ascii_case(query.trim()))
             {
+                self.store_query_lookup(&cache_key, Some((uri, exact.id)));
                 return Some((uri, exact.id));
             }
         }
+        // Do not cache misses: a transient lookup error must not permanently
+        // pin this query to the less reliable plain-text `q` search.
         None
     }
 
-    /// Ids of the configured language, resolved from `/api/languages`.
+    fn store_query_lookup(&self, key: &str, value: Option<(&'static str, i64)>) {
+        let Ok(mut cache) = self.query_cache.lock() else {
+            return;
+        };
+        cache.retain(|(cached_key, _)| cached_key != key);
+        while cache.len() >= QUERY_CACHE_MAX {
+            cache.remove(0);
+        }
+        cache.push((key.to_string(), value));
+    }
+
+    fn cached_detail_body(&self, slug: &str) -> Option<String> {
+        let cache = self.detail_cache.lock().ok()?;
+        cache
+            .iter()
+            .find(|(cached_slug, _, stored)| {
+                cached_slug == slug && stored.elapsed() < DETAIL_CACHE_TTL
+            })
+            .map(|(_, body, _)| body.clone())
+    }
+
+    fn store_detail_body(&self, slug: &str, body: &str) {
+        let Ok(mut cache) = self.detail_cache.lock() else {
+            return;
+        };
+        cache.retain(|(cached_slug, _, stored)| {
+            cached_slug != slug && stored.elapsed() < DETAIL_CACHE_TTL
+        });
+        while cache.len() >= DETAIL_CACHE_MAX {
+            cache.remove(0);
+        }
+        cache.push((slug.to_string(), body.to_string(), Instant::now()));
+    }
+
+    /// Ids of the configured language, resolved from `/api/languages` (the
+    /// bootstrap table is fetched once per instance and the derived id list is
+    /// cached as well).
     fn resolved_lang_ids(&self) -> Vec<i64> {
         if self.site.lang == "all" {
             return Vec::new();
+        }
+        if let Ok(cached) = self.lang_ids.lock() {
+            if let Some(ids) = cached.as_ref() {
+                return ids.clone();
+            }
         }
         let Some(slug) = lang_slug(&self.site.lang) else {
             log::warn!(
@@ -462,6 +532,9 @@ impl HentaiHand {
                 self.site.lang,
                 self.site.base()
             );
+        }
+        if let Ok(mut cached) = self.lang_ids.lock() {
+            *cached = Some(ids.clone());
         }
         ids
     }
@@ -523,7 +596,17 @@ impl HentaiHand {
 
     fn detail(&self, path: &str) -> Result<ComicDetailDto> {
         let slug = slug_from_path(path);
-        let body = self.api_get(&format!("/api/comics/{slug}"))?;
+        let body = match self.cached_detail_body(&slug) {
+            Some(body) => {
+                log::debug!("{NAME}: detail {slug} (cache hit)");
+                body
+            }
+            None => {
+                let body = self.api_get(&format!("/api/comics/{slug}"))?;
+                self.store_detail_body(&slug, &body);
+                body
+            }
+        };
         serde_json::from_str(&body).with_context(|| format!("{NAME}: parsing details for {slug}"))
     }
 }
@@ -687,6 +770,9 @@ impl Extension for HentaiHand {
                 Err(error) => {
                     log::debug!("{NAME}: image attempt {attempt} failed for {url}: {error:#}");
                     last_error = Some(error);
+                    if attempt < 2 {
+                        std::thread::sleep(IMAGE_RETRY_DELAY);
+                    }
                 }
             }
         }

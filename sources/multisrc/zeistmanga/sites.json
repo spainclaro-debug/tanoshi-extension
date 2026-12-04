@@ -104,16 +104,6 @@
     ]
   },
   {
-    "key": "zeistmanga-homocdrs",
-    "name": "HOMOcdrs",
-    "url": "https://homocdrscan.blogspot.com",
-    "id": 9152760302020017063,
-    "lang": "es",
-    "nsfw": false,
-    "icon": "https://icons.duckduckgo.com/ip3/homocdrscan.blogspot.com.ico",
-    "supports_latest": false
-  },
-  {
     "key": "zeistmanga-inazumanga",
     "name": "ReYume",
     "url": "https://www.re-yume.my.id",
@@ -253,6 +243,16 @@
     "lang": "pt-BR",
     "nsfw": false,
     "icon": "https://icons.duckduckgo.com/ip3/ler999.blogspot.com.ico"
+  },
+  {
+    "key": "zeistmanga-lightsaberscanlation",
+    "name": "Lightsaber Scanlation",
+    "url": "https://lsscanlation.blogspot.com",
+    "id": 8679631183751683121,
+    "lang": "id",
+    "nsfw": true,
+    "icon": "https://icons.duckduckgo.com/ip3/lsscanlation.blogspot.com.ico",
+    "pages_selector": "img[data-original-height]"
   },
   {
     "key": "zeistmanga-lonertranslations",

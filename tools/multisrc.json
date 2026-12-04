@@ -102,6 +102,18 @@
       "plugin": "pizzareader_multisrc",
       "sites": "sources/multisrc/pizzareader/sites.json",
       "verified": "sources/multisrc/pizzareader/verified.json"
+    },
+    {
+      "theme": "uzaymanga",
+      "plugin": "uzaymanga_multisrc",
+      "sites": "sources/multisrc/uzaymanga/sites.json",
+      "verified": "sources/multisrc/uzaymanga/verified.json"
+    },
+    {
+      "theme": "mccms",
+      "plugin": "mccms_multisrc",
+      "sites": "sources/multisrc/mccms/sites.json",
+      "verified": "sources/multisrc/mccms/verified.json"
     }
   ]
 }

@@ -1,4 +1,4 @@
-//! Wire types for the Manga Ball API (`mangaball.com/api/v1`).
+//! Wire types for the Manga Ball API (`mangaball.net/api/v1`).
 //!
 //! Ported from the Keiyoushi `Dto.kt`; the cover priority and Windows-style
 //! cover paths mirror what the site and original extension do.
@@ -21,25 +21,29 @@ pub struct MangaDto {
     pub id: String,
     #[serde(default)]
     #[allow(dead_code)] // kept for wire compatibility; `id` is the stable path
-    pub slug: String,
-    pub name: String,
+    pub slug: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
     #[serde(default)]
     pub image: Option<ImageDto>,
 }
 
 impl MangaDto {
-    pub fn into_manga(self) -> MangaInfo {
+    /// Entries without a slug or name are hidden by the site; skip them, as the
+    /// original does with `mapNotNull`.
+    pub fn into_manga(self) -> Option<MangaInfo> {
+        let name = self.name?;
         let cover_url = self.image.and_then(|image| image.url()).unwrap_or_default();
-        MangaInfo {
+        Some(MangaInfo {
             source_id: ID,
-            title: self.name,
+            title: name,
             author: Vec::new(),
             genre: Vec::new(),
             status: None,
             description: None,
             path: self.id,
             cover_url,
-        }
+        })
     }
 }
 

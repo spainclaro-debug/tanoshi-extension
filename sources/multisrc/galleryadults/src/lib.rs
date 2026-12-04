@@ -21,7 +21,8 @@
 //!
 //! Every site/language entry was verified against the live site.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
 use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
@@ -37,6 +38,12 @@ extension_utils::export_extension!(register, GalleryAdults, NAME);
 const NAME: &str = "GalleryAdults";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
+/// Detail pages are cached briefly: the server resolves a manga (details) and
+/// its chapter list with two calls that fetch the same gallery page.
+const DETAIL_CACHE_TTL: Duration = Duration::from_secs(120);
+const DETAIL_CACHE_MAX: usize = 8;
+/// Bounded per-attempt backoff for flaky image CDNs.
+const IMAGE_RETRY_DELAY: Duration = Duration::from_millis(350);
 
 /// One site/source configuration from the embedded `sites.json`.
 #[derive(Clone, Debug, Deserialize)]
@@ -252,6 +259,9 @@ pub(crate) fn parse_date_to_epoch(raw: &str) -> Option<i64> {
 pub struct GalleryAdults {
     site: Site,
     client: RateLimitedAgent,
+    /// Recent gallery-page bodies (`url`, `body`, fetched-at), bounded in size
+    /// and age so detail + chapters do not re-request the same page.
+    detail_cache: Mutex<Vec<(String, String, Instant)>>,
 }
 
 impl Default for GalleryAdults {
@@ -270,19 +280,45 @@ impl Default for GalleryAdults {
         Self {
             site,
             client: build_rate_limited_ureq_agent(user_agent, None),
+            detail_cache: Mutex::new(Vec::new()),
         }
     }
 }
 
 impl GalleryAdults {
-    fn get_html(&self, url: &str) -> Result<Html> {
+    fn get_html_body(&self, url: &str) -> Result<String> {
         log::debug!("{NAME}: GET {url}");
         let referer = self.site.referer();
-        let body = self
-            .client
+        self.client
             .fetch_text_with_headers(url, &[("Referer", referer.as_str())])
-            .with_context(|| format!("{}: requesting {url}", self.site.key))?;
-        Ok(Html::parse_document(&body))
+            .with_context(|| format!("{}: requesting {url}", self.site.key))
+    }
+
+    fn get_html(&self, url: &str) -> Result<Html> {
+        Ok(Html::parse_document(&self.get_html_body(url)?))
+    }
+
+    fn cached_detail_body(&self, url: &str) -> Option<String> {
+        let cache = self.detail_cache.lock().ok()?;
+        cache
+            .iter()
+            .find(|(cached_url, _, stored)| {
+                cached_url == url && stored.elapsed() < DETAIL_CACHE_TTL
+            })
+            .map(|(_, body, _)| body.clone())
+    }
+
+    fn store_detail_body(&self, url: &str, body: &str) {
+        let Ok(mut cache) = self.detail_cache.lock() else {
+            return;
+        };
+        cache.retain(|(cached_url, _, stored)| {
+            cached_url != url && stored.elapsed() < DETAIL_CACHE_TTL
+        });
+        while cache.len() >= DETAIL_CACHE_MAX {
+            cache.remove(0);
+        }
+        cache.push((url.to_string(), body.to_string(), Instant::now()));
     }
 
     fn post_form(&self, url: &str, form: &[(&str, &str)]) -> Result<String> {
@@ -301,7 +337,13 @@ impl GalleryAdults {
 
     fn chapter_document(&self, path: &str) -> Result<Html> {
         let url = sites::absolute(&self.site, path);
-        self.get_html(&url)
+        if let Some(body) = self.cached_detail_body(&url) {
+            log::debug!("{NAME}: GET {url} (detail cache hit)");
+            return Ok(Html::parse_document(&body));
+        }
+        let body = self.get_html_body(&url)?;
+        self.store_detail_body(&url, &body);
+        Ok(Html::parse_document(&body))
     }
 }
 
@@ -388,6 +430,8 @@ impl Extension for GalleryAdults {
         let referer = self.site.referer();
         let mut candidates: Vec<String> = vec![primary];
         candidates.extend(fallbacks);
+        // Bound the fallback chain so a dead CDN cannot multiply attempts.
+        candidates.truncate(3);
         let mut last_error: Option<anyhow::Error> = None;
         for candidate in &candidates {
             for attempt in 1..=2u32 {
@@ -404,6 +448,9 @@ impl Extension for GalleryAdults {
                             "{NAME}: image attempt {attempt} failed for {candidate}: {error:#}"
                         );
                         last_error = Some(error);
+                        if attempt < 2 {
+                            std::thread::sleep(IMAGE_RETRY_DELAY);
+                        }
                     }
                 }
             }

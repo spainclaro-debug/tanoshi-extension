@@ -37,7 +37,7 @@ const URL: &str = "https://everia.club";
 const ICON_URL: &str =
     "https://everia.club/wp-content/uploads/2026/05/cropped-everiaicon-192x192.webp";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const PER_PAGE: i64 = 20;
+const PER_PAGE: i64 = 100;
 /// Guard against a runaway multi-page photo set.
 const MAX_SUB_PAGES: usize = 20;
 

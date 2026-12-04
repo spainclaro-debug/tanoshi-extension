@@ -18,7 +18,9 @@
 //! - reading pages are `div.reading-content img` and are downloaded with a
 //!   site `Referer` (retried a few times for flaky CDNs).
 
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
 use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
@@ -32,7 +34,14 @@ extension_utils::export_extension!(register, Madara, NAME);
 
 const NAME: &str = "Madara";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const PAGE_SIZE: i64 = 25;
+/// Archive page size. Verified live that the theme's ajax endpoint accepts 50
+/// items (`posts_per_page=50` returned 50 cards on multiple sites, same request
+/// shape as 25); sites that cap it simply return fewer items.
+const PAGE_SIZE: i64 = 50;
+/// Detail/chapter HTML reuse: `get_manga_detail` and `get_chapters` both load the
+/// same series page, and a reader may re-open a chapter. Small bounded cache.
+const PAGE_CACHE_TTL: Duration = Duration::from_secs(120);
+const PAGE_CACHE_MAX: usize = 32;
 const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
 
 /// One site/source configuration from the embedded `sites.json`.
@@ -227,9 +236,16 @@ fn selected_site() -> Site {
     }
 }
 
+/// One cached HTML body, keyed by URL.
+struct CachedPage {
+    fetched: Instant,
+    body: String,
+}
+
 pub struct Madara {
     site: Site,
     client: RateLimitedAgent,
+    page_cache: Mutex<HashMap<String, CachedPage>>,
 }
 
 impl Default for Madara {
@@ -239,6 +255,7 @@ impl Default for Madara {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            page_cache: Mutex::new(HashMap::new()),
         }
     }
 }
@@ -256,6 +273,45 @@ impl Madara {
             .client
             .fetch_text_with_headers(url, &[("Referer", &self.site.referer())])
             .with_context(|| format!("{}: requesting {url}", self.site.key))?;
+        Ok(Html::parse_document(&body))
+    }
+
+    /// Detail/chapter page fetch with a bounded in-worker HTML cache.
+    ///
+    /// `get_manga_detail` and `get_chapters` both request the same series page,
+    /// so this halves the requests of a typical detail+chapters flow.
+    fn get_cached_page(&self, url: &str) -> Result<Html> {
+        if let Ok(cache) = self.page_cache.lock() {
+            if let Some(entry) = cache.get(url) {
+                if entry.fetched.elapsed() < PAGE_CACHE_TTL {
+                    log::debug!("{NAME}: cache hit for {url}");
+                    return Ok(Html::parse_document(&entry.body));
+                }
+            }
+        }
+        let body = self
+            .client
+            .fetch_text_with_headers(url, &[("Referer", &self.site.referer())])
+            .with_context(|| format!("{}: requesting {url}", self.site.key))?;
+        if let Ok(mut cache) = self.page_cache.lock() {
+            cache.remove(url);
+            if cache.len() >= PAGE_CACHE_MAX {
+                if let Some(oldest) = cache
+                    .iter()
+                    .min_by_key(|(_, entry)| entry.fetched)
+                    .map(|(key, _)| key.clone())
+                {
+                    cache.remove(&oldest);
+                }
+            }
+            cache.insert(
+                url.to_string(),
+                CachedPage {
+                    fetched: Instant::now(),
+                    body: body.clone(),
+                },
+            );
+        }
         Ok(Html::parse_document(&body))
     }
 
@@ -352,7 +408,7 @@ impl Madara {
 
     fn fetch_chapters(&self, slug: &str) -> Result<Vec<ChapterInfo>> {
         let url = self.site.detail_url(slug);
-        let document = self.get_page(&url)?;
+        let document = self.get_cached_page(&url)?;
 
         if parse::has_chapters(&self.site, &document) {
             return Ok(parse::chapters(&self.site, &document));
@@ -481,7 +537,7 @@ impl Extension for Madara {
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
         let slug = parse::slug(&path);
         let url = self.site.detail_url(&slug);
-        let document = self.get_page(&url)?;
+        let document = self.get_cached_page(&url)?;
         Ok(parse::manga_detail(&self.site, &document, &slug))
     }
 
@@ -496,15 +552,17 @@ impl Extension for Madara {
         } else {
             format!("{}/{}", self.site.base(), path.trim_start_matches('/'))
         };
-        let document = self.get_page(&url)?;
+        let document = self.get_cached_page(&url)?;
         parse::chapter_pages(&self.site, &document)
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {
         let referer = self.site.referer();
         let mut last_error: Option<anyhow::Error> = None;
-        for attempt in 1..=3u32 {
-            let fetch = if attempt == 3 {
+        let mut backoff = Duration::from_millis(250);
+        for attempt in 1..=4u32 {
+            // The last attempt drops the Referer for CDNs that reject it.
+            let fetch = if attempt == 4 {
                 self.client.fetch_image_with_headers(&url, None, &[])
             } else {
                 self.client.fetch_image_with_headers(&url, Some(&referer), &[])
@@ -512,12 +570,16 @@ impl Extension for Madara {
             match fetch {
                 Ok(bytes) => return Ok(bytes),
                 Err(error) => {
+                    let message = format!("{error:#}");
+                    let transient = transient_image_error(&message);
                     log::warn!(
-                        "{NAME}: image attempt {attempt} failed for {url}: {error:#}"
+                        "{NAME}: image attempt {attempt} failed for {url} (transient={transient}): {message}"
                     );
                     last_error = Some(error);
-                    if attempt < 3 {
-                        std::thread::sleep(std::time::Duration::from_millis(750));
+                    if attempt < 4 && transient {
+                        // Bounded backoff: 250ms, 500ms, 1s.
+                        std::thread::sleep(backoff);
+                        backoff = (backoff * 2).min(Duration::from_secs(2));
                     }
                 }
             }
@@ -525,4 +587,17 @@ impl Extension for Madara {
         Err(last_error.unwrap_or_else(|| anyhow!("{NAME}: no image bytes returned")))
             .with_context(|| format!("downloading {url}"))
     }
+}
+
+/// Whether an image fetch failed in a way worth retrying (5xx, 429, network)
+/// rather than a definitive 4xx client error.
+fn transient_image_error(message: &str) -> bool {
+    for status in ["http status: 500", "http status: 502", "http status: 503", "http status: 504", "http status: 520", "http status: 521", "http status: 522", "http status: 523", "http status: 524", "http status: 429"] {
+        if message.contains(status) {
+            return true;
+        }
+    }
+    ["timed out", "timeout", "connection", "connect", "broken pipe", "reset by peer", "dns"]
+        .iter()
+        .any(|needle| message.to_ascii_lowercase().contains(needle))
 }

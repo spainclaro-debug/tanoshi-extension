@@ -44,27 +44,51 @@ with one catalog entry per site: all entries of a theme point at the same `.so`,
 plugin selects its site configuration from the installed file name at runtime. Installing
 one catalog entry still installs one extension (one Tanoshi source).
 
-The catalog currently contains **439 installable entries** against the
-Keiyoushi index of **2026-11-27**: 23 individual/upstream extensions (including the adult
-gallery ports BuonDua, CosplayTele, Everia.club, FoamGirl, Junmeitu, MissKon, Mitaku,
-OSOSEDKI, Photos18, RokuHentai and the Tanoshi/Keiyoushi sources) and **416 verified
-theme sources** (Madara 116, MangaThemesia 74, GalleryAdults 62, HentaiHand 38,
-ZeistManga 26, MangaCatalog 17, GigaViewer 17, Mangaverse 14, YiiManga 11, YiiMadara 11,
-Masonry 7, Keyoapp 6, PizzaReader 6, Foolslide 4, WPComics 3, Kemono 2, InitManga 2), of
-which **219 are NSFW/18+** sources. The catalog includes **NSFW / 18+ sources**; they are
-reported as NSFW by the server. Only sites that were verified end-to-end against the live
-site (listings, details, chapters, pages, image download) are listed.
+The catalog currently contains **426 installable entries** against the
+Keiyoushi index of **2026-12-04**: 24 individual/upstream extensions (including
+Asura Scans and the adult gallery ports BuonDua, CosplayTele, Everia.club, FoamGirl,
+Junmeitu, MissKon, Mitaku, OSOSEDKI, Photos18, RokuHentai) and **402 verified theme
+sources** (Madara 113, MangaThemesia 70, GalleryAdults 62, HentaiHand 38, ZeistManga 24,
+MangaCatalog 15, Gigaviewer 12, YiiMadara 12, Mangaverse 14, Yiimanga 10, Masonry 7,
+Foolslide 6, PizzaReader 6, Keyoapp 4, WPComics 3, Kemono 2, InitManga 2, UzayManga 1,
+MCCMS 1), of which **216 are NSFW/18+** sources. The catalog includes **NSFW / 18+**
+sources; they are reported as NSFW by the server. Only sites that were verified
+end-to-end against the live site (listings, details, chapters, pages, image download) are
+listed.
 
-Recent upstream-refresh notes (2026-11-27): Atsumaru updated for its reader promo-limit
-change (1.6.28), MangaDex feed fixed after its `includeExternalUrl` API change (external
-chapters are skipped; titles whose chapters are all external show no readable chapters),
-BuonDua galleries are split into 20-image pages so reading fits the server's metadata
-timeout, and Madara/themes were re-verified and expanded from the new index. **MadaraDex
-was removed**: its reader now requires a Cloudflare Turnstile/WebView challenge, which a
-headless plugin cannot complete. ComicIViewer is implemented but not published — all its
-sites geo-block non-Japanese networks, so it could not be verified here.
+**Asura Scans** was added in this pass (API-only: the site HTML is Cloudflare-blocked;
+lists/detail/chapters/pages come from `api.asurascans.com`, premium/early-access chapters
+are skipped, and tile-scrambled reader pages are descrambled in Rust).
 
-> **Install in batches.** Every installed extension starts its own worker process inside
+### Performance work (2026-12-04)
+
+The ports were optimized while refreshing:
+- larger listing pages where the source supports it (Madara 25→50 cards, Atsumaru
+  40→100, QiScans 20→100, Everia.club/CosplayTele/Photos18 20→100), cutting the number
+  of requests per page;
+- bounded per-worker caches (detail/series pages and API bootstrap data) so
+  detail→chapters no longer fetches the same page twice — roughly half the series
+  requests per manga open in Madara, MangaThemesia, GalleryAdults, HentaiHand,
+  ZeistManga, MangaCatalog and Keyoapp;
+- bounded, transient-only image retry with backoff (no more repeated sleeps on 404s);
+  this also recovered several sources whose CDNs intermittently fail.
+
+### Upstream refresh notes (2026-11-27 → 2026-12-04)
+
+- Re-verified every published source. Some sites went down or changed and were removed
+  from the catalog (e.g. mangacatalog's berserk/bleach host, keyoapp's suryascans,
+  Madara's chapter-protected hosts); a few recovered (koreliscans, lightsaberscanlation).
+- MangaDex feed fix (external chapters skipped), Atsumaru 1.6.29, MangaBall moved to
+  `mangaball.net`, and Madara's locked/login-required chapter handling were carried over.
+- **MadaraDex stays removed** (reader needs a Cloudflare Turnstile + WebView challenge).
+- **HentaiHand** currently answers a site-wide Cloudflare challenge from our network; its
+  last-known-good 38 entries are retained and should be re-verified when the challenge
+  lifts. **Manhuarm** (8 sources) couldn't be ported because both mirrors are
+  Cloudflare-blocked from here and its reader needs a translated-image composition stack.
+- ComicIViewer remains implemented but unpublished (all sites geo-block non-Japanese
+  networks).
+
+**Install in batches.** Every installed extension starts its own worker process inside
 > the server. Installing hundreds of extensions at once can exhaust a phone's memory;
 > install/test in batches of roughly 10–20 and remove/disable the ones you do not need.
 > The app's **Sources** tab shows what is installed; the server restart prompt applies

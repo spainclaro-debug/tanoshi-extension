@@ -74,6 +74,13 @@ pub struct Site {
     pub nsfw: bool,
     #[serde(default)]
     pub icon: String,
+    /// Whether creator icons live on the `img.` host (false for Pawchive).
+    #[serde(default = "default_true")]
+    pub icon_on_img_host: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Site {

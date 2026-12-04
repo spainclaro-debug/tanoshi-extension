@@ -1,0 +1,20 @@
+[package]
+name = "asurascans"
+version = "1.6.72"
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow = { workspace = true }
+chrono = { workspace = true }
+extension-utils = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+log = { workspace = true }
+networking = { workspace = true }
+scraper = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tanoshi-lib = { workspace = true }
+urlencoding = { workspace = true }

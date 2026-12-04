@@ -1,24 +1,5 @@
 [
  {
-  "key": "initmanga-mangadrama-en",
-  "name": "Manga Drama",
-  "url": "https://mangadrama.com",
-  "id": 3174596843279946873,
-  "lang": "en",
-  "nsfw": true,
-  "icon": "https://mangadrama.com/favicon.ico",
-  "dir": "manga",
-  "popular_slug": "manga-ranking",
-  "latest_slug": "recently-updated",
-  "utc_offset": 8,
-  "author_label": "Author",
-  "artist_label": "Illustrator",
-  "chapter_prefix": "Chapter",
-  "genre_name": "Genres",
-  "all_genres_label": "All",
-  "alt_title_label": "Alternative title"
- },
- {
   "key": "initmanga-mgreadio-en",
   "name": "Mgread.io",
   "url": "https://mgread.io",
@@ -71,32 +52,6 @@
   "utc_offset": 3
  },
  {
-  "key": "initmanga-orimanga-tr",
-  "name": "Ori Manga",
-  "url": "https://orimanga.net",
-  "id": 4629101508845138320,
-  "lang": "tr",
-  "nsfw": false,
-  "icon": "https://orimanga.net/favicon.ico",
-  "dir": "manga",
-  "popular_slug": "manga-siralamasi",
-  "latest_slug": "yakin-zamanda-guncellendi",
-  "utc_offset": 0
- },
- {
-  "key": "initmanga-paradoxscans-tr",
-  "name": "Paradox Scans",
-  "url": "https://paradoxscans.com",
-  "id": 3730980240510982131,
-  "lang": "tr",
-  "nsfw": false,
-  "icon": "https://paradoxscans.com/favicon.ico",
-  "dir": "seri",
-  "popular_slug": "manga-ranking",
-  "latest_slug": "recently-updated",
-  "utc_offset": 0
- },
- {
   "key": "initmanga-ragnarscans-tr",
   "name": "Ragnar Scans",
   "url": "https://ragnarscans2.com",
@@ -107,19 +62,6 @@
   "dir": "manga",
   "popular_slug": "webtoon-siralamasi",
   "latest_slug": "son-guncellemeler",
-  "utc_offset": 3
- },
- {
-  "key": "initmanga-siyahmelek-tr",
-  "name": "Siyah Melek",
-  "url": "https://siyahmelek.my",
-  "id": 3737240362254347902,
-  "lang": "tr",
-  "nsfw": true,
-  "icon": "https://siyahmelek.my/favicon.ico",
-  "dir": "manga",
-  "popular_slug": "manga-ranking",
-  "latest_slug": "recently-updated",
   "utc_offset": 3
  },
  {

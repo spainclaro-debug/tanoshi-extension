@@ -10,7 +10,8 @@
 //! One shared `.so` serves every site: the plugin picks its configuration from
 //! its own file name (see [`selected_site`]).
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
 use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
@@ -202,6 +203,7 @@ pub struct Keyoapp {
     site: &'static SiteConfig,
     icon: &'static str,
     client: RateLimitedAgent,
+    cache: BodyCache,
 }
 
 impl Default for Keyoapp {
@@ -214,6 +216,7 @@ impl Default for Keyoapp {
                 Some(concat!("Tanoshi-Extension/", env!("CARGO_PKG_VERSION"))),
                 None,
             ),
+            cache: BodyCache::new(),
         }
     }
 }
@@ -240,29 +243,42 @@ impl Keyoapp {
     }
 
     fn fetch_page(&self, url: &str) -> Result<Html> {
+        if let Some(body) = self.cache.get(url) {
+            log::debug!("keyoapp: cache hit {url} ({})", self.site.key);
+            return Ok(Html::parse_document(&body));
+        }
         log::debug!("keyoapp: GET {url} ({})", self.site.key);
         let body = self
             .client
             .fetch_text_with_headers(url, &[("Referer", &self.referer())])
             .with_context(|| format!("requesting {url}"))?;
+        self.cache.put(url, body.clone());
         Ok(Html::parse_document(&body))
     }
 
     fn fetch_fragment(&self, url: &str) -> Result<Html> {
+        if let Some(body) = self.cache.get(url) {
+            return Ok(Html::parse_fragment(&body));
+        }
         log::debug!("keyoapp: GET fragment {url} ({})", self.site.key);
         let body = self
             .client
             .fetch_text_with_headers(url, &[("Referer", &self.referer())])
             .with_context(|| format!("requesting {url}"))?;
+        self.cache.put(url, body.clone());
         Ok(Html::parse_fragment(&body))
     }
 
     fn fetch_json(&self, url: &str) -> Result<serde_json::Value> {
+        if let Some(body) = self.cache.get(url) {
+            return serde_json::from_str(&body).with_context(|| format!("decoding cached JSON from {url}"));
+        }
         log::debug!("keyoapp: GET json {url} ({})", self.site.key);
         let body = self
             .client
             .fetch_text_with_headers(url, &[("Referer", &self.referer())])
             .with_context(|| format!("requesting {url}"))?;
+        self.cache.put(url, body.clone());
         serde_json::from_str(&body).with_context(|| format!("decoding JSON from {url}"))
     }
 
@@ -469,27 +485,83 @@ impl Extension for Keyoapp {
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {
-        log::debug!("keyoapp: get_image_bytes url={url}");
+        log::debug!("keyoapp: get_image_bytes url={url} ({})", self.site.key);
+        let mut delay = std::time::Duration::from_millis(400);
         let mut last_error: Option<anyhow::Error> = None;
-        for attempt in 1..=3u32 {
+        for attempt in 1..=2u32 {
             match self
                 .client
                 .fetch_image_with_headers(&url, Some(&self.referer()), &[])
             {
                 Ok(bytes) => return Ok(bytes),
                 Err(error) => {
-                    log::warn!(
+                    log::debug!(
                         "keyoapp: image attempt {attempt} failed for {url}: {error:#} ({})",
                         self.site.key
                     );
+                    let retry = attempt == 1 && should_retry_image(&error);
                     last_error = Some(error);
-                    if attempt < 3 {
-                        std::thread::sleep(std::time::Duration::from_millis(750));
+                    if !retry {
+                        break;
                     }
+                    std::thread::sleep(delay);
+                    delay = std::cmp::min(delay * 3, std::time::Duration::from_millis(1200));
                 }
             }
         }
         Err(last_error.unwrap_or_else(|| anyhow!("keyoapp: no image bytes returned")))
             .with_context(|| format!("downloading {url}"))
     }
+}
+
+/// Small bounded, short-TTL cache for page/feed bodies. The app asks for a
+/// manga's details and then its chapters separately; both live on the same
+/// document, so caching avoids a duplicate request per user action.
+struct BodyCache {
+    entries: Mutex<Vec<(String, String, Instant)>>,
+}
+
+const CACHE_CAPACITY: usize = 6;
+const CACHE_TTL: Duration = Duration::from_secs(120);
+
+impl BodyCache {
+    fn new() -> Self {
+        Self {
+            entries: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn get(&self, url: &str) -> Option<String> {
+        let now = Instant::now();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let position = entries
+            .iter()
+            .position(|(cached, _, at)| cached == url && now.duration_since(*at) < CACHE_TTL)?;
+        let entry = entries.remove(position);
+        let body = entry.1.clone();
+        entries.insert(0, entry);
+        Some(body)
+    }
+
+    fn put(&self, url: &str, body: String) {
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        entries.retain(|(cached, _, _)| cached != url);
+        entries.insert(0, (url.to_string(), body, Instant::now()));
+        entries.truncate(CACHE_CAPACITY);
+    }
+}
+
+/// Bounded image retry: one short retry for transient failures, exponential
+/// backoff capped at 1.2 s. Permanent client errors (except 429) are not retried.
+fn should_retry_image(error: &anyhow::Error) -> bool {
+    let chain = format!("{error:#}");
+    let permanent = chain.contains("http status: 4") && !chain.contains("http status: 429");
+    let timed_out = chain.contains("timeout") || chain.contains("timed out");
+    !permanent && !timed_out
 }

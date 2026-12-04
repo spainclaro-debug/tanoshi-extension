@@ -1,261 +1,240 @@
 [
-  {
-    "key": "gigaviewer-comicaction",
-    "name": "Comic Action",
-    "url": "https://comic-action.com",
-    "id": 3399001455113605946,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://comic-action.com/favicon.ico",
-    "series_list_ids": [
-      "14079602755641808866",
-      "14079602755641808844",
-      "14079602755641808862",
-      "14079602755641808870",
-      "14079602755641808869",
-      "14079602755641808856",
-      "14079602755641808865",
-      "14079602755641808871",
-      "10834108156759733726"
-    ]
-  },
-  {
-    "key": "gigaviewer-comicdays",
-    "name": "Comic Days",
-    "url": "https://comic-days.com",
-    "id": 5332604811772266259,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://comic-days.com/favicon.ico",
-    "series_list_ids": [
-      "13932016480029138639",
-      "13932016480029138640",
-      "13932016480029138641",
-      "13932016480029138642",
-      "13932016480029138643",
-      "13932016480029138644",
-      "13932016480029138645",
-      "13932016480029255192"
-    ]
-  },
-  {
-    "key": "gigaviewer-comicearthstar",
-    "name": "Comic Earth Star",
-    "url": "https://comic-earthstar.com",
-    "id": 3574188328700228273,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://comic-earthstar.com/favicon.ico",
-    "series_list_ids": [
-      "14079602755185553136",
-      "14079602755185553138",
-      "14079602755185553142"
-    ]
-  },
-  {
-    "key": "gigaviewer-comicgardo",
-    "name": "Comic Gardo",
-    "url": "https://comic-gardo.com",
-    "id": 3118962894631295374,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://comic-gardo.com/favicon.ico",
-    "series_list_ids": [
-      "10834108156664921090"
-    ]
-  },
-  {
-    "key": "gigaviewer-comicogyaaa",
-    "name": "Comic Ogyaaa",
-    "url": "https://comic-ogyaaa.com",
-    "id": 3754263546482783493,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://comic-ogyaaa.com/favicon.ico",
-    "series_list_ids": [
-      "2550912965179775890",
-      "2550912965179775891"
-    ]
-  },
-  {
-    "key": "gigaviewer-comicseasons",
-    "name": "Comic Seasons",
-    "url": "https://comic-seasons.com",
-    "id": 5198063407173750376,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://comic-seasons.com/favicon.ico",
-    "series_list_ids": [
-      "2550912964592144518"
-    ]
-  },
-  {
-    "key": "gigaviewer-comictrail",
-    "name": "Comic Trail",
-    "url": "https://comic-trail.com",
-    "id": 1668208127536452428,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://comic-trail.com/favicon.ico",
-    "series_list_ids": [
-      "13933686331794204743",
-      "13933686331794204744",
-      "13933686331794204745"
-    ]
-  },
-  {
-    "key": "gigaviewer-comicyours",
-    "name": "Comic Y-OURs",
-    "url": "https://comic-y-ours.com",
-    "id": 6785510785647577495,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://comic-y-ours.com/favicon.ico",
-    "series_list_ids": [
-      "2551460909784457710",
-      "2551460909784457714",
-      "2551460909784457715"
-    ]
-  },
-  {
-    "key": "gigaviewer-feelweb",
-    "name": "Feel Web",
-    "url": "https://feelweb.jp",
-    "id": 96841390298894778,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://feelweb.jp/favicon.ico",
-    "series_list_ids": [
-      "3269754496312166681",
-      "3269754496312166688",
-      "3269754496312166692",
-      "3269754496312166700",
-      "3269754496312166718",
-      "3269754496312166727",
-      "3269754496312166710"
-    ]
-  },
-  {
-    "key": "gigaviewer-ichicomi",
-    "name": "Ichicomi",
-    "url": "https://ichicomi.com",
-    "id": 2248461957459826404,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://ichicomi.com/favicon.ico",
-    "series_list_ids": [
-      "2550912965889047616"
-    ]
-  },
-  {
-    "key": "gigaviewer-kuragebunch",
-    "name": "Kurage Bunch",
-    "url": "https://kuragebunch.com",
-    "id": 3000787516439188863,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://kuragebunch.com/favicon.ico",
-    "series_list_ids": [
-      "13933686331612818223",
-      "316112896902234328",
-      "316112896902234338",
-      "316112896902234351"
-    ]
-  },
-  {
-    "key": "gigaviewer-magcomi",
-    "name": "MAGCOMI",
-    "url": "https://magcomi.com",
-    "id": 8643773902904736600,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://magcomi.com/favicon.ico",
-    "series_list_ids": [
-      "2550689798442777403",
-      "2550689798442777409"
-    ]
-  },
-  {
-    "key": "gigaviewer-mangatimesquare",
-    "name": "Manga Time Square",
-    "url": "https://mangatime-square.com",
-    "id": 5972758064357912813,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://mangatime-square.com/favicon.ico",
-    "series_list_ids": [
-      "12207421983452274168",
-      "12207421983452274175",
-      "12207421983452274180"
-    ]
-  },
-  {
-    "key": "gigaviewer-ourfeel",
-    "name": "Our Feel",
-    "url": "https://ourfeel.jp",
-    "id": 783189652313877732,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://ourfeel.jp/favicon.ico",
-    "series_list_ids": [
-      "2550668105997034151",
-      "2550668105997034166",
-      "2550912965173938828",
-      "2550668105997034155"
-    ]
-  },
-  {
-    "key": "gigaviewer-sundaywebevery",
-    "name": "Sunday Web Every",
-    "url": "https://www.sunday-webry.com",
-    "id": 8083066303045184316,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://www.sunday-webry.com/favicon.ico",
-    "series_list_ids": [
-      "3269754496454696025",
-      "3269754496454696029",
-      "3269754496454696030",
-      "3269754496454696040",
-      "3269754496454696045",
-      "3269754496454696049",
-      "3269754496454696050",
-      "3269754496576310217",
-      "3269754496454696059"
-    ]
-  },
-  {
-    "key": "gigaviewer-tonarinoyoungjump",
-    "name": "Tonari no Young Jump",
-    "url": "https://tonarinoyj.jp",
-    "id": 5726629019734498294,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://tonarinoyj.jp/favicon.ico",
-    "series_list_ids": [
-      "3269632237330951493",
-      "3269632237330951504"
-    ]
-  },
-  {
-    "key": "gigaviewer-zenon",
-    "name": "Zenon",
-    "url": "https://comic-zenon.com",
-    "id": 5353704886651317926,
-    "lang": "ja",
-    "nsfw": false,
-    "icon": "https://comic-zenon.com/favicon.ico",
-    "series_list_ids": [
-      "12207421983695504181",
-      "12207421983695504182",
-      "12207421983695504186",
-      "12207421983695504189",
-      "12207421983695504190",
-      "12207421983695504198",
-      "12207421983695504201",
-      "10834108156697286365",
-      "10834108156697286367",
-      "10834108156697286369"
-    ]
-  }
+ {
+  "key": "gigaviewer-comicaction",
+  "name": "Comic Action",
+  "url": "https://comic-action.com",
+  "id": 3399001455113605946,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://comic-action.com/favicon.ico",
+  "series_list_ids": [
+   "14079602755641808866",
+   "14079602755641808844",
+   "14079602755641808862",
+   "14079602755641808870",
+   "14079602755641808869",
+   "14079602755641808856",
+   "14079602755641808865",
+   "14079602755641808871",
+   "10834108156759733726"
+  ]
+ },
+ {
+  "key": "gigaviewer-comicdays",
+  "name": "Comic Days",
+  "url": "https://comic-days.com",
+  "id": 5332604811772266259,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://comic-days.com/favicon.ico",
+  "series_list_ids": [
+   "13932016480029138639",
+   "13932016480029138640",
+   "13932016480029138641",
+   "13932016480029138642",
+   "13932016480029138643",
+   "13932016480029138644",
+   "13932016480029138645",
+   "13932016480029255192"
+  ]
+ },
+ {
+  "key": "gigaviewer-comicearthstar",
+  "name": "Comic Earth Star",
+  "url": "https://comic-earthstar.com",
+  "id": 3574188328700228273,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://comic-earthstar.com/favicon.ico",
+  "series_list_ids": [
+   "14079602755185553136",
+   "14079602755185553138",
+   "14079602755185553142"
+  ]
+ },
+ {
+  "key": "gigaviewer-comicgardo",
+  "name": "Comic Gardo",
+  "url": "https://comic-gardo.com",
+  "id": 3118962894631295374,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://comic-gardo.com/favicon.ico",
+  "series_list_ids": [
+   "10834108156664921090"
+  ]
+ },
+ {
+  "key": "gigaviewer-comicogyaaa",
+  "name": "Comic Ogyaaa",
+  "url": "https://comic-ogyaaa.com",
+  "id": 3754263546482783493,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://comic-ogyaaa.com/favicon.ico",
+  "series_list_ids": [
+   "2550912965179775890",
+   "2550912965179775891"
+  ]
+ },
+ {
+  "key": "gigaviewer-comicseasons",
+  "name": "Comic Seasons",
+  "url": "https://comic-seasons.com",
+  "id": 5198063407173750376,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://comic-seasons.com/favicon.ico",
+  "series_list_ids": [
+   "2550912964592144518"
+  ]
+ },
+ {
+  "key": "gigaviewer-comictrail",
+  "name": "Comic Trail",
+  "url": "https://comic-trail.com",
+  "id": 1668208127536452428,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://comic-trail.com/favicon.ico",
+  "series_list_ids": [
+   "13933686331794204743",
+   "13933686331794204744",
+   "13933686331794204745"
+  ]
+ },
+ {
+  "key": "gigaviewer-comicyours",
+  "name": "Comic Y-OURs",
+  "url": "https://comic-y-ours.com",
+  "id": 6785510785647577495,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://comic-y-ours.com/favicon.ico",
+  "series_list_ids": [
+   "2551460909784457710",
+   "2551460909784457714",
+   "2551460909784457715"
+  ]
+ },
+ {
+  "key": "gigaviewer-feelweb",
+  "name": "Feel Web",
+  "url": "https://feelweb.jp",
+  "id": 96841390298894778,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://feelweb.jp/favicon.ico",
+  "series_list_ids": [
+   "3269754496312166681",
+   "3269754496312166688",
+   "3269754496312166692",
+   "3269754496312166700",
+   "3269754496312166718",
+   "3269754496312166727",
+   "3269754496312166710"
+  ]
+ },
+ {
+  "key": "gigaviewer-ichicomi",
+  "name": "Ichicomi",
+  "url": "https://ichicomi.com",
+  "id": 2248461957459826404,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://ichicomi.com/favicon.ico",
+  "series_list_ids": [
+   "2550912965889047616"
+  ]
+ },
+ {
+  "key": "gigaviewer-kuragebunch",
+  "name": "Kurage Bunch",
+  "url": "https://kuragebunch.com",
+  "id": 3000787516439188863,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://kuragebunch.com/favicon.ico",
+  "series_list_ids": [
+   "13933686331612818223",
+   "316112896902234328",
+   "316112896902234338",
+   "316112896902234351"
+  ]
+ },
+ {
+  "key": "gigaviewer-magcomi",
+  "name": "MAGCOMI",
+  "url": "https://magcomi.com",
+  "id": 8643773902904736600,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://magcomi.com/favicon.ico",
+  "series_list_ids": [
+   "2550689798442777403",
+   "2550689798442777409"
+  ]
+ },
+ {
+  "key": "gigaviewer-mangatimesquare",
+  "name": "Manga Time Square",
+  "url": "https://mangatime-square.com",
+  "id": 5972758064357912813,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://mangatime-square.com/favicon.ico",
+  "series_list_ids": [
+   "12207421983452274168",
+   "12207421983452274175",
+   "12207421983452274180"
+  ]
+ },
+ {
+  "key": "gigaviewer-ourfeel",
+  "name": "Our Feel",
+  "url": "https://ourfeel.jp",
+  "id": 783189652313877732,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://ourfeel.jp/favicon.ico",
+  "series_list_ids": [
+   "2550668105997034151",
+   "2550668105997034166",
+   "2550912965173938828",
+   "2550668105997034155"
+  ]
+ },
+ {
+  "key": "gigaviewer-sundaywebevery",
+  "name": "Sunday Web Every",
+  "url": "https://www.sunday-webry.com",
+  "id": 8083066303045184316,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://www.sunday-webry.com/favicon.ico",
+  "series_list_ids": [
+   "3269754496454696025",
+   "3269754496454696029",
+   "3269754496454696030",
+   "3269754496454696040",
+   "3269754496454696045",
+   "3269754496454696049",
+   "3269754496454696050",
+   "3269754496576310217",
+   "3269754496454696059"
+  ]
+ },
+ {
+  "key": "gigaviewer-tonarinoyoungjump",
+  "name": "Tonari no Young Jump",
+  "url": "https://tonarinoyj.jp",
+  "id": 5726629019734498294,
+  "lang": "ja",
+  "nsfw": false,
+  "icon": "https://tonarinoyj.jp/favicon.ico",
+  "series_list_ids": [
+   "3269632237330951493",
+   "3269632237330951504"
+  ]
+ }
 ]

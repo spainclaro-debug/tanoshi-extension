@@ -27,7 +27,7 @@ const URL: &str = "https://qimanga.com";
 const API_URL: &str = "https://api.qimanga.com/api/v1";
 const ICON_URL: &str = "https://qimanga.com/favicon.ico";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const PER_PAGE: i64 = 20;
+const PER_PAGE: i64 = 100;
 /// The chapter listing is paginated at 100 entries per page.
 const CHAPTER_PAGE_SIZE: i64 = 100;
 /// Guard against a runaway chapter listing.

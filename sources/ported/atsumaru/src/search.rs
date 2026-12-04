@@ -14,7 +14,7 @@ use anyhow::Result;
 use crate::{BROWSE_MEDIUMS, BROWSE_TYPES, URL};
 
 /// Path segment used by the browse fallback when no keyword is given.
-const PER_PAGE: i64 = 40;
+const PER_PAGE: i64 = 100;
 
 /// Build the search URL for `page`.
 pub fn search_url(page: i64, query: &str) -> Result<String> {

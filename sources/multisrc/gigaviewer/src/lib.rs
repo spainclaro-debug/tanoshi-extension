@@ -442,25 +442,29 @@ impl Extension for GigaViewer {
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {
-        let (raw_url, fragment) = match url.split_once('#') {
-            Some((raw, fragment)) => (raw.to_string(), Some(fragment.to_string())),
-            None => (url.clone(), None),
-        };
+        // Bounded retries with a small backoff: image CDNs of these sites are
+        // flaky (connection resets / 404s for live files), so retry the plain
+        // request and then once without a Referer before giving up.
         let referer = self.site.referer();
-        log::debug!("{NAME}: GET image {raw_url}");
-        let bytes = self
-            .client
-            .fetch_image_with_headers(&raw_url, Some(&referer), &[])
-            .with_context(|| format!("downloading {raw_url}"))?;
-        if fragment.as_deref() != Some("scramble") {
-            return Ok(bytes);
-        }
-        match descramble_image(&bytes) {
-            Ok(descrambled) => Ok(extension_utils::bytes::Bytes::from(descrambled)),
-            Err(error) => {
-                log::warn!("{NAME}: could not descramble {raw_url}: {error:#}");
-                Ok(bytes)
+        let mut last_error: Option<anyhow::Error> = None;
+        for attempt in 1..=3u32 {
+            let result = if attempt == 1 {
+                self.client.fetch_image_with_headers(&url, Some(&referer), &[])
+            } else {
+                self.client.fetch_image_with_headers(&url, None, &[])
+            };
+            match result {
+                Ok(bytes) => return Ok(bytes),
+                Err(error) => {
+                    log::debug!("{NAME}: image attempt {attempt} failed for {url}: {error:#}");
+                    last_error = Some(error);
+                    if attempt < 3 {
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                    }
+                }
             }
         }
+        Err(last_error.unwrap_or_else(|| anyhow::anyhow!("{NAME}: no image bytes returned")))
+            .with_context(|| format!("downloading {url}"))
     }
 }

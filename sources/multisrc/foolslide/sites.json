@@ -50,16 +50,6 @@
   "modifier": ""
  },
  {
-  "key": "foolslide-lolivault-es",
-  "name": "Lolivault",
-  "url": "https://lector.lolivault.net",
-  "id": 1420213267345607410,
-  "lang": "es",
-  "nsfw": true,
-  "icon": "https://lector.lolivault.net/favicon.ico",
-  "modifier": ""
- },
- {
   "key": "foolslide-menudofansub-es",
   "name": "Menudo-Fansub",
   "url": "https://www.menudo-fansub.com",

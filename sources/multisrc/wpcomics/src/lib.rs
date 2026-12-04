@@ -580,9 +580,29 @@ impl Extension for WPComics {
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {
+        // Bounded retries with a small backoff: image CDNs of these sites are
+        // flaky (connection resets / 404s for live files), so retry the plain
+        // request and then once without a Referer before giving up.
         let referer = self.site.referer();
-        self.client
-            .fetch_image_with_headers(&url, Some(&referer), &[])
-            .with_context(|| format!("{}: downloading {url}", self.site.key))
+        let mut last_error: Option<anyhow::Error> = None;
+        for attempt in 1..=3u32 {
+            let result = if attempt == 1 {
+                self.client.fetch_image_with_headers(&url, Some(&referer), &[])
+            } else {
+                self.client.fetch_image_with_headers(&url, None, &[])
+            };
+            match result {
+                Ok(bytes) => return Ok(bytes),
+                Err(error) => {
+                    log::debug!("{NAME}: image attempt {attempt} failed for {url}: {error:#}");
+                    last_error = Some(error);
+                    if attempt < 3 {
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                    }
+                }
+            }
+        }
+        Err(last_error.unwrap_or_else(|| anyhow::anyhow!("{NAME}: no image bytes returned")))
+            .with_context(|| format!("downloading {url}"))
     }
 }

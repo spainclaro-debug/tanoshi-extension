@@ -36,7 +36,7 @@ const URL: &str = "https://cosplaytele.com";
 const ICON_URL: &str =
     "https://cosplaytele.com/wp-content/uploads/2024/01/cropped-icon-cosplaytele-1-192x192.png";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const POPULAR_LIMIT: i64 = 20;
+const POPULAR_LIMIT: i64 = 100;
 
 pub struct CosplayTele {
     client: RateLimitedAgent,

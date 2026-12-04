@@ -20,11 +20,11 @@ const ID: i64 = 2327480808438768017;
 const NAME: &str = "Atsumaru";
 const URL: &str = "https://atsu.moe";
 const ICON_URL: &str = "https://atsu.moe/favicon.ico";
-/// Keiyoushi pins `versionName = 1.6.26`; keep the numbers in step so updates
+/// Keiyoushi pins `versionName = 1.6.29`; keep the numbers in step so updates
 /// are visible to users.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REQUESTS_PER_SECOND: f64 = 2.0;
-const BROWSE_LIMIT: i64 = 40;
+const BROWSE_LIMIT: i64 = 100;
 
 /// Keiyoushi filters on these content types and media by default.
 const BROWSE_TYPES: &str = "Manga,Manwha,Manhua,OEL";

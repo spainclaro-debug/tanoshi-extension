@@ -1,0 +1,65 @@
+[
+ {
+  "key": "mccms-bikamanhua-zh",
+  "name": "\u54d4\u5494\u6f2b\u753b (unoriginal)",
+  "url": "https://m.bikamanhua.com",
+  "id": 8976260719331701966,
+  "lang": "zh",
+  "nsfw": false,
+  "icon": "https://m.bikamanhua.com/favicon.ico"
+ },
+ {
+  "key": "mccms-manhuamanga-zh",
+  "name": "\u6f2b\u753bmanga",
+  "url": "https://www.mh03.com",
+  "id": 325122966187249774,
+  "lang": "zh",
+  "nsfw": false,
+  "icon": "https://www.mh03.com/favicon.ico"
+ },
+ {
+  "key": "mccms-manhuawu-zh",
+  "name": "\u6f2b\u753b\u5c4b",
+  "url": "https://www.mhua5.com",
+  "id": 3279300917142951720,
+  "lang": "zh",
+  "nsfw": false,
+  "icon": "https://www.mhua5.com/favicon.ico"
+ },
+ {
+  "key": "mccms-miaoqu-zh",
+  "name": "\u55b5\u8da3\u6f2b\u753b",
+  "url": "https://www.miaoqumh.org",
+  "id": 116946528518438525,
+  "lang": "zh",
+  "nsfw": false,
+  "icon": "https://www.miaoqumh.org/favicon.ico"
+ },
+ {
+  "key": "mccms-qimanwu-zh",
+  "name": "\u5947\u6f2b\u5c4b",
+  "url": "https://www.qimanwu.app",
+  "id": 7006651283942614505,
+  "lang": "zh",
+  "nsfw": false,
+  "icon": "https://www.qimanwu.app/favicon.ico"
+ },
+ {
+  "key": "mccms-sixmh-zh",
+  "name": "\u516d\u6f2b\u753b",
+  "url": "https://www.liumanhua.com",
+  "id": 5183325399429659419,
+  "lang": "zh",
+  "nsfw": false,
+  "icon": "https://www.liumanhua.com/favicon.ico"
+ },
+ {
+  "key": "mccms-tibiucomics-zh",
+  "name": "TIBIU\u6f2b\u753b",
+  "url": "https://comic.tibiu.net",
+  "id": 6028517731014373149,
+  "lang": "zh",
+  "nsfw": true,
+  "icon": "https://comic.tibiu.net/favicon.ico"
+ }
+]

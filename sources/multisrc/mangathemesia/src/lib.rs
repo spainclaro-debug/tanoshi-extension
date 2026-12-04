@@ -1,6 +1,6 @@
 //! **MangaThemesia multisrc** — one Rust plugin covering every Keiyoushi
 //! source built on the shared `mangathemesia` theme (`lib-multisrc/mangathemesia`,
-//! 118 catalog sources across 113 sites in the latest index).
+//! 113 catalog sources across 108 sites in the 2026-12-04 index).
 //!
 //! A Tanoshi plugin registers a single source, so the same `.so` is published
 //! once per site in the extension catalog: the installed file name selects the
@@ -18,9 +18,14 @@
 //!   `.infotable`/`.tsinfo`/`.fmed` rows and `#chapterlist`-style lists;
 //! - reader pages expose `div#readerarea img`, with the `ts_reader.run(...)`
 //!   JSON image array as the fallback for JS-rendered readers;
-//! - covers and page images are fetched with the site root as `Referer`.
+//! - covers and page images are fetched with the site root as `Referer`;
+//! - series pages are cached per worker for [`DETAIL_CACHE_TTL`] so
+//!   detail + chapter-list calls share one request, and image downloads only
+//!   retry transient CDN failures with bounded backoff.
 
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
 use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
@@ -35,6 +40,79 @@ extension_utils::export_extension!(register, MangaThemesia, NAME);
 const NAME: &str = "MangaThemesia (multisrc)";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
+/// The theme paginates server-side at a fixed size (20 cards); `per_page`/
+/// `limit` parameters are ignored by the live sites, so pages cannot be made
+/// larger. Instead, the worker keeps a small time-limited cache of series
+/// pages: the app calls `get_manga_detail` and `get_chapters` for the same
+/// path back to back, and both need the same series document.
+const DETAIL_CACHE_CAPACITY: usize = 16;
+const DETAIL_CACHE_TTL: Duration = Duration::from_secs(120);
+
+struct PageCache {
+    entries: HashMap<String, (Instant, String)>,
+}
+
+impl PageCache {
+    fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+        }
+    }
+
+    fn get(&mut self, url: &str) -> Option<String> {
+        let now = Instant::now();
+        self.entries
+            .retain(|_, (stored_at, _)| now.duration_since(*stored_at) < DETAIL_CACHE_TTL);
+        self.entries.get(url).map(|(_, body)| body.clone())
+    }
+
+    fn put(&mut self, url: &str, body: &str) {
+        if self.entries.len() >= DETAIL_CACHE_CAPACITY {
+            let oldest = self
+                .entries
+                .iter()
+                .min_by_key(|(_, (stored_at, _))| *stored_at)
+                .map(|(key, _)| key.clone());
+            if let Some(oldest) = oldest {
+                self.entries.remove(&oldest);
+            }
+        }
+        self.entries
+            .insert(url.to_string(), (Instant::now(), body.to_string()));
+    }
+}
+
+/// Image downloads only retry transient failures (network errors and 5xx);
+/// permanent 4xx/bad-payload answers fail immediately instead of hammering the
+/// CDN. Sleeps grow linearly: 400ms, then 800ms (bounded).
+fn is_transient_fetch_error(error: &anyhow::Error) -> bool {
+    let message = format!("{error:#}").to_lowercase();
+    if message.contains("http status: 4") || message.contains("http status: 3") {
+        return false;
+    }
+    if message.contains("expected image bytes") || message.contains("content type") {
+        return false;
+    }
+    [
+        "http status: 5",
+        "timeout",
+        "timed out",
+        "connection",
+        "transport",
+        "tls",
+        "reset",
+        "broken pipe",
+        "dns",
+        "eof",
+        "unexpected",
+    ]
+    .iter()
+    .any(|hint| message.contains(hint))
+}
+
+fn image_retry_delay(attempt: u32) -> Duration {
+    Duration::from_millis(400 * u64::from(attempt))
+}
 
 fn default_lang() -> String {
     "en".to_string()
@@ -386,6 +464,7 @@ pub struct MangaThemesia {
     site: Site,
     icon: &'static str,
     client: RateLimitedAgent,
+    detail_cache: Mutex<PageCache>,
 }
 
 impl Default for MangaThemesia {
@@ -397,6 +476,7 @@ impl Default for MangaThemesia {
             site,
             icon,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            detail_cache: Mutex::new(PageCache::new()),
         }
     }
 }
@@ -410,17 +490,43 @@ impl MangaThemesia {
         }
     }
 
-    fn get(&self, url: &str) -> Result<Html> {
+    fn fetch_body(&self, url: &str) -> Result<String> {
         log::debug!("{NAME}: GET {url}");
         let headers = self.request_headers();
         let borrowed: Vec<(&str, &str)> = headers
             .iter()
             .map(|(name, value)| (*name, value.as_str()))
             .collect();
-        let body = self
-            .client
+        self.client
             .fetch_text_with_headers(url, &borrowed)
-            .with_context(|| format!("{}: requesting {url}", self.site.key))?;
+            .with_context(|| format!("{}: requesting {url}", self.site.key))
+    }
+
+    fn get(&self, url: &str) -> Result<Html> {
+        Ok(Html::parse_document(&self.fetch_body(url)?))
+    }
+
+    /// Series-page document, served from the per-worker cache when another
+    /// call already fetched it recently (detail + chapters share it).
+    fn get_detail_cached(&self, url: &str) -> Result<Html> {
+        let cached = self
+            .detail_cache
+            .lock()
+            .ok()
+            .and_then(|mut cache| cache.get(url));
+        let body = match cached {
+            Some(body) => {
+                log::debug!("{NAME}: cache hit for {url}");
+                body
+            }
+            None => {
+                let body = self.fetch_body(url)?;
+                if let Ok(mut cache) = self.detail_cache.lock() {
+                    cache.put(url, &body);
+                }
+                body
+            }
+        };
         Ok(Html::parse_document(&body))
     }
 
@@ -682,7 +788,7 @@ impl Extension for MangaThemesia {
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
         let url = self.detail_url(&path);
-        let doc = self.get(&url)?;
+        let doc = self.get_detail_cached(&url)?;
         let stored = if path.starts_with("http") || path.starts_with('/') {
             path
         } else {
@@ -698,7 +804,7 @@ impl Extension for MangaThemesia {
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
         let url = self.detail_url(&path);
-        let doc = self.get(&url)?;
+        let doc = self.get_detail_cached(&url)?;
         Ok(parse::chapter_list(&self.site, &doc))
     }
 
@@ -745,14 +851,20 @@ impl Extension for MangaThemesia {
             None
         };
         let mut last_error: Option<anyhow::Error> = None;
-        for attempt in 1..=3u32 {
+        const MAX_ATTEMPTS: u32 = 3;
+        for attempt in 1..=MAX_ATTEMPTS {
             match self.client.fetch_bytes(&url, referer.as_deref()) {
                 Ok(bytes) => return Ok(bytes),
                 Err(error) => {
-                    log::warn!("{NAME}: image attempt {attempt} failed for {url}: {error:#}");
+                    let transient = is_transient_fetch_error(&error);
+                    log::warn!(
+                        "{NAME}: image attempt {attempt}/{MAX_ATTEMPTS} failed for {url} (transient={transient}): {error:#}"
+                    );
                     last_error = Some(error);
-                    if attempt < 3 {
-                        std::thread::sleep(std::time::Duration::from_millis(500));
+                    if attempt < MAX_ATTEMPTS && transient {
+                        std::thread::sleep(image_retry_delay(attempt));
+                    } else {
+                        break;
                     }
                 }
             }

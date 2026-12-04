@@ -296,7 +296,7 @@ impl Extension for Photos18 {
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {
         // The image CDN does not enforce a referer here, but send the site's
         // anyway to stay in line with the other ports.
-        extension_utils::fetch_direct_image(&self.client, NAME, url, URL, NAME)
+        fetch_image_retry(&self.client, NAME, url, URL)
     }
 }
 
@@ -317,4 +317,28 @@ mod test {
         assert_eq!(locale_less_path("/v/rqjK3").as_deref(), Some("/v/rqjK3"));
         assert_eq!(request_url("/v/rkbbv"), format!("{URL}/v/rkbbv"));
     }
+}
+
+/// Bounded retry for transient image CDN failures (HTTP 5xx, resets): three
+/// attempts with a short backoff before surfacing the last error, so a flaky
+/// CDN does not fail a whole chapter read.
+fn fetch_image_retry(
+    client: &RateLimitedAgent,
+    name: &str,
+    url: String,
+    referer: &str,
+) -> Result<extension_utils::bytes::Bytes> {
+    let mut last_error = None;
+    for attempt in 0..3u64 {
+        match extension_utils::fetch_direct_image(client, name, url.clone(), referer, name) {
+            Ok(bytes) => return Ok(bytes),
+            Err(error) => {
+                last_error = Some(error);
+                if attempt < 2 {
+                    std::thread::sleep(std::time::Duration::from_millis(900 * (attempt + 1)));
+                }
+            }
+        }
+    }
+    Err(last_error.expect("bounded retry loop always runs at least once"))
 }

@@ -98,7 +98,11 @@ pub fn image_cdn(site: &Site) -> String {
 
 /// Creator avatar on the image CDN.
 pub fn creator_icon(site: &Site, service: &str, user: &str) -> String {
-    format!("{}/icons/{service}/{user}", image_cdn(site))
+    if site.icon_on_img_host {
+        format!("{}/icons/{service}/{user}", image_cdn(site))
+    } else {
+        format!("{}/icons/{service}/{user}", site.base())
+    }
 }
 
 /// Working image URL for an attachment path: the site's thumbnail endpoint.

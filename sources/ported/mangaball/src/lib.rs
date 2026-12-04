@@ -1,4 +1,4 @@
-//! Manga Ball (`https://mangaball.com`) — Rust port of the Keiyoushi Tachiyomi
+//! Manga Ball (`https://mangaball.net`) — Rust port of the Keiyoushi Tachiyomi
 //! extension.
 //!
 //! The site is a Next.js app backed by a JSON API at `/api/v1`:
@@ -27,8 +27,8 @@ extension_utils::export_extension!(register, MangaBall, NAME);
 /// Source id of the English source in Keiyoushi's index.
 const ID: i64 = 1448906013733277368;
 const NAME: &str = "Manga Ball";
-const URL: &str = "https://mangaball.com";
-const ICON_URL: &str = "https://mangaball.com/images/favicon.png";
+const URL: &str = "https://mangaball.net";
+const ICON_URL: &str = "https://mangaball.net/images/favicon.png";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const PER_PAGE: i64 = 24;
 
@@ -96,7 +96,11 @@ impl MangaBall {
         }
 
         let response: SearchResponse = self.get_json(&url)?;
-        Ok(response.data.into_iter().map(|m| m.into_manga()).collect())
+        Ok(response
+            .data
+            .into_iter()
+            .filter_map(|m| m.into_manga())
+            .collect())
     }
 
     fn get_title(&self, id_or_slug: &str) -> Result<MangaInfo> {

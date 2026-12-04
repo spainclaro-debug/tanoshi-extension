@@ -140,6 +140,12 @@
       "displayName": "RokuHentai",
       "description": "RokuHentai adult doujinshi gallery source, ported to Rust for the Tanoshi mobile server.",
       "ported": true
+    },
+    {
+      "name": "asurascans",
+      "displayName": "Asura Scans",
+      "description": "Asura Scans source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
     }
   ]
 }

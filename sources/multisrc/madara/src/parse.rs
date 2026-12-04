@@ -350,6 +350,11 @@ pub fn chapters(site: &Site, document: &Html) -> Vec<ChapterInfo> {
         let Some(href) = attr(&link, "href") else {
             continue;
         };
+        // Locked premium chapters link to "#"/javascript: until bought; the theme
+        // skips them as well.
+        if href.starts_with('#') || href.starts_with("javascript:") {
+            continue;
+        }
         let path = href
             .trim_start_matches(&site.url)
             .trim_matches('/')
@@ -422,6 +427,13 @@ pub fn chapter_pages(site: &Site, document: &Html) -> anyhow::Result<Vec<String>
     }
 
     if out.is_empty() {
+        if document
+            .select(&selector(".content-blocked, .login-required"))
+            .next()
+            .is_some()
+        {
+            anyhow::bail!("{}: chapter requires an account/login", site.key);
+        }
         anyhow::bail!("{}: no page images found", site.key);
     }
     Ok(out)

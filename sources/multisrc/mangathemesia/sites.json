@@ -33,12 +33,28 @@
   "nsfw": false
  },
  {
+  "key": "mangathemesia-asialotus",
+  "name": "Asia Lotus",
+  "url": "https://asialotuss.com",
+  "id": 3655128076360662290,
+  "lang": "es",
+  "nsfw": true
+ },
+ {
   "key": "mangathemesia-asterscans",
   "name": "Aster Scans",
   "url": "https://asterscans.com",
   "id": 1931493862544259486,
   "lang": "en",
   "nsfw": false
+ },
+ {
+  "key": "mangathemesia-astralscans",
+  "name": "Astral Scans",
+  "url": "https://astralscans.site",
+  "id": 829250309114015686,
+  "lang": "id",
+  "nsfw": true
  },
  {
   "key": "mangathemesia-athreascans",
@@ -64,6 +80,23 @@
   "id": 1814471239661920836,
   "lang": "es",
   "nsfw": false
+ },
+ {
+  "key": "mangathemesia-comicasura",
+  "name": "Comic Asura",
+  "url": "https://comicasura.net",
+  "id": 499082788596590240,
+  "lang": "en",
+  "nsfw": false,
+  "listing": "advanced_search",
+  "search_sel": ".grid > a[href*=manga], .flex-wrap.flex a[href*=manga]",
+  "title_sel": ".comic-title-content",
+  "thumb_sel": "img[alt=poster]",
+  "desc_sel": ".comic-content.mobile",
+  "chapter_sel": ".chapter-items",
+  "chapter_name_sel": ".text-sm.text-white",
+  "page_sel": "div > img.object-cover.mx-auto",
+  "date_format": "%B %d %Y"
  },
  {
   "key": "mangathemesia-dojingnet",
@@ -152,7 +185,7 @@
  {
   "key": "mangathemesia-gomanga",
   "name": "Go Manga",
-  "url": "https://www.go-manga.com",
+  "url": "https://www.go-mangax.com",
   "id": 748167751985747523,
   "lang": "th",
   "nsfw": false
@@ -244,6 +277,17 @@
   "date_format": "%d %B %Y"
  },
  {
+  "key": "mangathemesia-komikdewasaart",
+  "name": "Komik Dewasa Art",
+  "url": "https://komikdewasa.art",
+  "id": 6053881646324024096,
+  "lang": "id",
+  "nsfw": true,
+  "dir": "/komik",
+  "date_format": "%d/%m/%Y",
+  "referer": false
+ },
+ {
   "key": "mangathemesia-komikindo",
   "name": "Komikindo",
   "url": "https://komikindo.click",
@@ -278,6 +322,14 @@
   "id": 8162933120097302217,
   "lang": "id",
   "nsfw": true
+ },
+ {
+  "key": "mangathemesia-koreliscans",
+  "name": "Koreli Scans",
+  "url": "https://www.nabicix.com",
+  "id": 1475942648540931708,
+  "lang": "tr",
+  "nsfw": false
  },
  {
   "key": "mangathemesia-kumapoi",
@@ -322,14 +374,6 @@
   "lang": "fr",
   "nsfw": false,
   "alt_prefix": "Nom alternatif: "
- },
- {
-  "key": "mangathemesia-lianscans",
-  "name": "LianScans",
-  "url": "https://www.lianscans.com",
-  "id": 8863831356505058723,
-  "lang": "id",
-  "nsfw": true
  },
  {
   "key": "mangathemesia-madarascans",
@@ -394,6 +438,17 @@
   "nsfw": false
  },
  {
+  "key": "mangathemesia-mangatv",
+  "name": "Manga  TV",
+  "url": "https://mangatv.net",
+  "id": 7214040353404261084,
+  "lang": "es",
+  "nsfw": false,
+  "dir": "/lista",
+  "query_param": "s",
+  "date_format": "%Y-%m-%d"
+ },
+ {
   "key": "mangathemesia-manhwadesu",
   "name": "ManhwaDesu",
   "url": "https://manhwadesu.rest",
@@ -401,6 +456,14 @@
   "lang": "id",
   "nsfw": true,
   "dir": "/komik"
+ },
+ {
+  "key": "mangathemesia-manhwalandbaby",
+  "name": "ManhwaLand.baby (unoriginal)",
+  "url": "https://www.manhwaland.baby",
+  "id": 124510956969746592,
+  "lang": "id",
+  "nsfw": true
  },
  {
   "key": "mangathemesia-manhwalistid",
@@ -483,20 +546,21 @@
   "nsfw": true
  },
  {
-  "key": "mangathemesia-nekoscans",
-  "name": "NekoScans",
-  "url": "https://nekoproject.org",
-  "id": 8396340084333456288,
-  "lang": "es",
-  "nsfw": false
- },
- {
   "key": "mangathemesia-ngomik",
   "name": "Ngomik (unoriginal)",
   "url": "https://02.ngomik.cc",
   "id": 5360960267485387879,
   "lang": "id",
   "nsfw": false
+ },
+ {
+  "key": "mangathemesia-noromax",
+  "name": "Noromax",
+  "url": "https://noromax02.my.id",
+  "id": 2636071300407720294,
+  "lang": "id",
+  "nsfw": false,
+  "page_sel": "div#readerarea img:not(noscript img)"
  },
  {
   "key": "mangathemesia-ntrmanga",
@@ -515,6 +579,23 @@
   "nsfw": true
  },
  {
+  "key": "mangathemesia-one668manga",
+  "name": "1668Manga",
+  "url": "https://1668manga.com",
+  "id": 3511888750873871322,
+  "lang": "th",
+  "nsfw": false,
+  "referer": false
+ },
+ {
+  "key": "mangathemesia-raindropfansub",
+  "name": "Raindrop Fansub",
+  "url": "https://www.raindropteamfan.com",
+  "id": 5020277403848576351,
+  "lang": "tr",
+  "nsfw": false
+ },
+ {
   "key": "mangathemesia-rakuentranslations",
   "name": "Rakuen Translations",
   "url": "https://rakuentranslations.com",
@@ -528,6 +609,14 @@
   "url": "https://reapertrans.com",
   "id": 9050053825457509475,
   "lang": "th",
+  "nsfw": false
+ },
+ {
+  "key": "mangathemesia-rizzcomic",
+  "name": "Rizz Comic",
+  "url": "https://rizzfables.com",
+  "id": 3062320139670175675,
+  "lang": "en",
   "nsfw": false
  },
  {
@@ -597,6 +686,14 @@
   "nsfw": false
  },
  {
+  "key": "mangathemesia-speedmanga",
+  "name": "Speed Manga",
+  "url": "https://speed-manga.com",
+  "id": 3338047643419578004,
+  "lang": "th",
+  "nsfw": false
+ },
+ {
   "key": "mangathemesia-strayfansub",
   "name": "Stray Fansub",
   "url": "https://strayfansub.buzz",
@@ -607,7 +704,7 @@
  {
   "key": "mangathemesia-summertoon",
   "name": "SummerToon",
-  "url": "https://summertoons.org",
+  "url": "https://summertoons.site",
   "id": 1346985078461508977,
   "lang": "tr",
   "nsfw": false,

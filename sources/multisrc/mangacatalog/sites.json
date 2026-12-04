@@ -7,7 +7,7 @@
     "lang": "en",
     "nsfw": false,
     "icon": "https://icons.duckduckgo.com/ip3/ww12.readsnk.com.ico",
-    "variant": "aot",
+    "variant": "series2",
     "entries": [
       {
         "name": "Shingeki No Kyojin",
@@ -64,86 +64,6 @@
       {
         "name": "Best of SNK",
         "path": "/manga/the-best-of-attack-on-titan-in-color/"
-      }
-    ]
-  },
-  {
-    "key": "mangacatalog-readberserkmanga",
-    "name": "Read Berserk Manga",
-    "url": "https://readberserk.com",
-    "id": 4917014756556380981,
-    "lang": "en",
-    "nsfw": false,
-    "icon": "https://icons.duckduckgo.com/ip3/readberserk.com.ico",
-    "variant": "berserk",
-    "entries": [
-      {
-        "name": "Berserk",
-        "path": "/manga/berserk/"
-      },
-      {
-        "name": "Guidebook",
-        "path": "/manga/berserk-official-guidebook/"
-      },
-      {
-        "name": "Colored",
-        "path": "/manga/berserk-colored/"
-      },
-      {
-        "name": "Duranki",
-        "path": "/manga/duranki/"
-      },
-      {
-        "name": "Gigantomakhia",
-        "path": "/manga/gigantomakhia/"
-      },
-      {
-        "name": "Futatabi",
-        "path": "/manga/futatabi/"
-      },
-      {
-        "name": "Berserk Spoilers & RAW",
-        "path": "/manga/berserk-spoilers-raw/"
-      }
-    ]
-  },
-  {
-    "key": "mangacatalog-readbleachmangaonline",
-    "name": "Read Bleach Manga Online",
-    "url": "https://ww7.readbleachmanga.com",
-    "id": 8536242988682411945,
-    "lang": "en",
-    "nsfw": false,
-    "icon": "https://icons.duckduckgo.com/ip3/ww7.readbleachmanga.com.ico",
-    "variant": "default",
-    "entries": [
-      {
-        "name": "Bleach",
-        "path": "/manga/bleach/"
-      },
-      {
-        "name": "Bleach Digital Colored Comics",
-        "path": "/manga/bleach-digital-colored-comics/"
-      },
-      {
-        "name": "Bleach: The Unforgivens",
-        "path": "/manga/bleach-the-unforgivens/"
-      },
-      {
-        "name": "Bleach: Can't Fear Your Own World",
-        "path": "/manga/bleach-cant-fear-your-own-world/"
-      },
-      {
-        "name": "Bleach Unmasked Short Stories",
-        "path": "/manga/bleach-unmasked-short-stories/"
-      },
-      {
-        "name": "Bleach One Shot: Burn the Witch",
-        "path": "/manga/bleach-one-shot-burn-the-witch/"
-      },
-      {
-        "name": "Zombie Powder",
-        "path": "/manga/zombie-powder/"
       }
     ]
   },
@@ -247,7 +167,7 @@
     "lang": "en",
     "nsfw": true,
     "icon": "https://icons.duckduckgo.com/ip3/ww6.readchainsawman.com.ico",
-    "variant": "default",
+    "variant": "series2",
     "entries": [
       {
         "name": "Chainsaw Man",
@@ -399,7 +319,7 @@
     "lang": "en",
     "nsfw": false,
     "icon": "https://icons.duckduckgo.com/ip3/ww6.readjujutsukaisen.com.ico",
-    "variant": "default",
+    "variant": "series2",
     "entries": [
       {
         "name": "Jujutsu Kaisen",

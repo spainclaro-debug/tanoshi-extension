@@ -1,0 +1,72 @@
+[
+ {
+  "key": "uzaymanga-afroditscans-tr",
+  "name": "Afrodit Scans",
+  "url": "https://afroditscans.com",
+  "id": 4839000923958753250,
+  "lang": "tr",
+  "nsfw": false,
+  "icon": "https://afroditscans.com/favicon.ico",
+  "cdn": "https://cdn-a.efsaneler2.can.re"
+ },
+ {
+  "key": "uzaymanga-eldermanga-tr",
+  "name": "Elder Manga",
+  "url": "https://eldermanga.com",
+  "id": 5412929724953013469,
+  "lang": "tr",
+  "nsfw": false,
+  "icon": "https://eldermanga.com/favicon.ico",
+  "cdn": "https://cdn-el.efsaneler2.can.re"
+ },
+ {
+  "key": "uzaymanga-eskimangalar-tr",
+  "name": "Eski Mangalar",
+  "url": "https://eskimangalar.com",
+  "id": 455290087526139932,
+  "lang": "tr",
+  "nsfw": false,
+  "icon": "https://eskimangalar.com/favicon.ico",
+  "cdn": "https://cdn-es.efsaneler2.can.re"
+ },
+ {
+  "key": "uzaymanga-limonmanga-tr",
+  "name": "Limon Manga",
+  "url": "https://limonmanga.com",
+  "id": 7878720572813992644,
+  "lang": "tr",
+  "nsfw": false,
+  "icon": "https://limonmanga.com/favicon.ico",
+  "cdn": "https://cdn-l.efsaneler2.can.re"
+ },
+ {
+  "key": "uzaymanga-mangakulesi-tr",
+  "name": "Manga Kulesi",
+  "url": "https://mangakulesi.com",
+  "id": 6081935924304798514,
+  "lang": "tr",
+  "nsfw": false,
+  "icon": "https://mangakulesi.com/favicon.ico",
+  "cdn": "https://mangakulesi.com/upload"
+ },
+ {
+  "key": "uzaymanga-tenshimanga-tr",
+  "name": "Tenshi Manga",
+  "url": "https://tenshimanga.com",
+  "id": 5906663076478194825,
+  "lang": "tr",
+  "nsfw": false,
+  "icon": "https://tenshimanga.com/favicon.ico",
+  "cdn": "https://cdn-t.efsaneler2.can.re"
+ },
+ {
+  "key": "uzaymanga-uzaymanga-tr",
+  "name": "Uzay Manga",
+  "url": "https://uzaymanga.com",
+  "id": 9155782272853059412,
+  "lang": "tr",
+  "nsfw": false,
+  "icon": "https://uzaymanga.com/favicon.ico",
+  "cdn": "https://cdn-u.efsaneler2.can.re"
+ }
+]
