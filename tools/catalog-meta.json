@@ -146,6 +146,24 @@
       "displayName": "Asura Scans",
       "description": "Asura Scans source, ported to Rust for the Tanoshi mobile server.",
       "ported": true
+    },
+    {
+      "name": "webfandom",
+      "displayName": "Web Fandom",
+      "description": "Web Fandom (ru) source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
+    },
+    {
+      "name": "topmanga",
+      "displayName": "TopManga",
+      "description": "TopManga (en) source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
+    },
+    {
+      "name": "shonensemanal",
+      "displayName": "El Shonen Semanal",
+      "description": "El Shonen Semanal (es) source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
     }
   ]
 }

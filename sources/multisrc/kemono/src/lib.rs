@@ -77,6 +77,13 @@ pub struct Site {
     /// Whether creator icons live on the `img.` host (false for Pawchive).
     #[serde(default = "default_true")]
     pub icon_on_img_host: bool,
+    /// Post detail returns the bare post object instead of `{post: …}`
+    /// (Pawchive's API shape).
+    #[serde(default)]
+    pub flat_post_detail: bool,
+    /// Thumbnails live on the `img.` host (Pawchive serves them only there).
+    #[serde(default)]
+    pub img_on_img_host: bool,
 }
 
 fn default_true() -> bool {
@@ -222,16 +229,19 @@ impl Default for Kemono {
 
 impl Kemono {
     /// GET a JSON document with the theme's mandatory `Accept: text/css` quirk.
-    fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
+    fn get_body(&self, url: &str) -> Result<String> {
         log::debug!("{NAME}: GET {url}");
         let referer = self.site.referer();
-        let body = self
-            .client
+        self.client
             .fetch_text_with_headers(
                 url,
                 &[("Accept", "text/css"), ("Referer", referer.as_str())],
             )
-            .with_context(|| format!("{}: requesting {url}", self.site.key))?;
+            .with_context(|| format!("{}: requesting {url}", self.site.key))
+    }
+
+    fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
+        let body = self.get_body(url)?;
         serde_json::from_str(&body)
             .with_context(|| format!("{}: decoding JSON from {url}", self.site.key))
     }
@@ -465,12 +475,19 @@ impl Extension for Kemono {
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
         let url = parse::api_path(&self.site, &path);
-        let wrapped: PostWrapped = self
-            .get_json(&url)
+        let body = self
+            .get_body(&url)
             .with_context(|| format!("{}: fetching post {path}", self.site.key))?;
-        let pages: Vec<String> = wrapped
-            .post
-            .image_paths()
+        let image_paths = if self.site.flat_post_detail {
+            let post: dto::Post = serde_json::from_str(&body)
+                .with_context(|| format!("{}: decoding flat post {path}", self.site.key))?;
+            post.image_paths()
+        } else {
+            let wrapped: PostWrapped = serde_json::from_str(&body)
+                .with_context(|| format!("{}: decoding post {path}", self.site.key))?;
+            wrapped.post.image_paths()
+        };
+        let pages: Vec<String> = image_paths
             .iter()
             .map(|path| parse::thumbnail_url(&self.site, path))
             .collect();

@@ -7,7 +7,7 @@
   "lang": "tr",
   "nsfw": false,
   "icon": "https://afroditscans.com/favicon.ico",
-  "cdn": "https://cdn-a.efsaneler2.can.re"
+  "cdn": "https://cdn-a.efsanelerden.men"
  },
  {
   "key": "uzaymanga-eldermanga-tr",
@@ -17,7 +17,7 @@
   "lang": "tr",
   "nsfw": false,
   "icon": "https://eldermanga.com/favicon.ico",
-  "cdn": "https://cdn-el.efsaneler2.can.re"
+  "cdn": "https://cdn-el.efsanelerden.men"
  },
  {
   "key": "uzaymanga-eskimangalar-tr",
@@ -27,7 +27,7 @@
   "lang": "tr",
   "nsfw": false,
   "icon": "https://eskimangalar.com/favicon.ico",
-  "cdn": "https://cdn-es.efsaneler2.can.re"
+  "cdn": "https://cdn-es.efsanelerden.men"
  },
  {
   "key": "uzaymanga-limonmanga-tr",
@@ -37,7 +37,7 @@
   "lang": "tr",
   "nsfw": false,
   "icon": "https://limonmanga.com/favicon.ico",
-  "cdn": "https://cdn-l.efsaneler2.can.re"
+  "cdn": "https://cdn-l.efsanelerden.men"
  },
  {
   "key": "uzaymanga-mangakulesi-tr",
@@ -57,7 +57,7 @@
   "lang": "tr",
   "nsfw": false,
   "icon": "https://tenshimanga.com/favicon.ico",
-  "cdn": "https://cdn-t.efsaneler2.can.re"
+  "cdn": "https://cdn-t.efsanelerden.men"
  },
  {
   "key": "uzaymanga-uzaymanga-tr",
@@ -67,6 +67,6 @@
   "lang": "tr",
   "nsfw": false,
   "icon": "https://uzaymanga.com/favicon.ico",
-  "cdn": "https://cdn-u.efsaneler2.can.re"
+  "cdn": "https://cdn-u.efsanelerden.men"
  }
 ]

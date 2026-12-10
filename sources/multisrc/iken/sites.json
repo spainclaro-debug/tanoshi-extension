@@ -1,0 +1,65 @@
+[
+  {
+    "key": "iken-azora",
+    "name": "Azora",
+    "url": "https://azorafly.com",
+    "id": 2482399499047903203,
+    "lang": "ar",
+    "nsfw": false,
+    "icon": "https://azorafly.com/favicon.ico",
+    "api_url": "https://api.azorafly.com"
+  },
+  {
+    "key": "iken-hijalascans",
+    "name": "Hijala Scans",
+    "url": "https://en-hijala.com",
+    "id": 454381816904772144,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://en-hijala.com/favicon.ico",
+    "api_url": "https://api.en-hijala.com"
+  },
+  {
+    "key": "iken-magusmanga",
+    "name": "Magus Manga",
+    "url": "https://magustoon.org",
+    "id": 1589747287364201069,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://magustoon.org/favicon.ico",
+    "api_url": "https://api.magustoon.org",
+    "sort_by_filename": true
+  },
+  {
+    "key": "iken-orionscans",
+    "name": "Orion Scans",
+    "url": "https://orion-scans.com",
+    "id": 7776050777496310004,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://orion-scans.com/favicon.ico",
+    "api_url": "https://api.orion-scans.com"
+  },
+  {
+    "key": "iken-nyxscans",
+    "name": "Nyx Scans",
+    "url": "https://nyxscans.com",
+    "id": 419822582289753882,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://nyxscans.com/favicon.ico",
+    "api_url": "https://api.nyxscans.com"
+  },
+  {
+    "key": "iken-sanascans",
+    "name": "Sana Scans",
+    "url": "https://sanascans.com",
+    "id": 1931508394363321246,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://sanascans.com/favicon.ico",
+    "api_url": "https://api.sanascans.com",
+    "per_page": 30,
+    "sort_by_filename": true
+  }
+]

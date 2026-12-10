@@ -111,5 +111,28 @@
   "icon": "https://icons.duckduckgo.com/ip3/yaoiscan.me.ico",
   "manga_path": "read",
   "search_param": "q"
+ },
+ {
+  "key": "yiimanga-fourporncomic-en",
+  "name": "4PornComic",
+  "url": "https://4porncomic.com",
+  "id": 3992984777516935224,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/4porncomic.com.ico",
+  "manga_path": "comic",
+  "search_param": "q",
+  "popular_path": "porn-comics"
+ },
+ {
+  "key": "yiimanga-hentai20lol-en",
+  "name": "Hentai20 (Unoriginal)",
+  "url": "https://hentai20.lol",
+  "id": 3598862142817438721,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/hentai20.lol.ico",
+  "manga_path": "manga",
+  "popular_path": "manga-lists"
  }
 ]

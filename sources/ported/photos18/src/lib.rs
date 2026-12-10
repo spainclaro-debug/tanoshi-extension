@@ -33,6 +33,12 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const LANG_PREFIX: &str = "/zh-hans";
 const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
 
+/// One-entry cache for the last fetched HTML page. Tanoshi calls
+/// `get_manga_detail`, `get_chapters` and (for single-chapter galleries)
+/// `get_pages` for the same URL back-to-back, so caching the most recent page
+/// removes those duplicate requests without holding on to stale data.
+static PAGE_CACHE: std::sync::Mutex<Option<(String, String)>> = std::sync::Mutex::new(None);
+
 pub struct Photos18 {
     client: RateLimitedAgent,
 }
@@ -100,11 +106,21 @@ fn request_url(path: &str) -> String {
 
 impl Photos18 {
     fn fetch_page(&self, url: &str) -> Result<Html> {
+        if let Ok(cache) = PAGE_CACHE.lock()
+            && let Some((cached_url, html)) = cache.as_ref()
+            && cached_url == url
+        {
+            log::debug!("{NAME}: cache hit {url}");
+            return Ok(Html::parse_document(html));
+        }
         log::debug!("{NAME}: GET {url}");
         let body = self
             .client
             .fetch_text_with_headers(url, &[("Referer", URL)])
             .with_context(|| format!("requesting {url}"))?;
+        if let Ok(mut cache) = PAGE_CACHE.lock() {
+            *cache = Some((url.to_string(), body.clone()));
+        }
         Ok(Html::parse_document(&body))
     }
 

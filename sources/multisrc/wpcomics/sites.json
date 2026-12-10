@@ -52,5 +52,18 @@
   "latest_url": "https://luottruyen999.com/tim-truyen-nang-cao?status=-1&sort=0&advancedSearch=true&page={page}",
   "search_url": "https://luottruyen999.com/tim-truyen-nang-cao?keyword={q}&advancedSearch=true&page={page}",
   "chapter_mode": "post"
+ },
+ {
+  "key": "wpcomics-nettruyens-vi",
+  "name": "NetTruyenS (unoriginal)",
+  "url": "https://nettruyen17s.com",
+  "id": 6085559443545258070,
+  "lang": "vi",
+  "nsfw": false,
+  "icon": "https://nettruyen17s.com/favicon.ico",
+  "slug": "nettruyens",
+  "popular_url": "https://nettruyen17s.com/tim-kiem-nang-cao?sort=views",
+  "latest_url": "https://nettruyen17s.com/danh-sach-truyen",
+  "search_url": "https://nettruyen17s.com/search?keyword={q}"
  }
 ]

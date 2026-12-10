@@ -1,25 +1,5 @@
 [
  {
-  "key": "pizzareader-hniscantrad",
-  "name": "HNI-Scantrad",
-  "url": "https://hni-scantrad.net",
-  "id": 4972198006998831006,
-  "lang": "all",
-  "nsfw": false,
-  "icon": "https://hni-scantrad.net/favicon.ico",
-  "slug": "hniscantrad"
- },
- {
-  "key": "pizzareader-bluesolo",
-  "name": "Blue Solo",
-  "url": "https://bluesolo.org",
-  "id": 2095949455655924623,
-  "lang": "fr",
-  "nsfw": false,
-  "icon": "https://bluesolo.org/favicon.ico",
-  "slug": "bluesolo"
- },
- {
   "key": "pizzareader-mangacorporation",
   "name": "Manga-Corporation",
   "url": "https://manga-corporation.com",

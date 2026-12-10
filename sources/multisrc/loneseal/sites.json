@@ -1,0 +1,44 @@
+[
+  {
+    "key": "loneseal-ainzscansid",
+    "name": "Ainz Scans ID",
+    "url": "https://v3.ainzscans01.com",
+    "id": 6828652413569586396,
+    "lang": "id",
+    "nsfw": false,
+    "icon": "https://v3.ainzscans01.com/favicon.ico",
+    "api_url": "https://api.ainzscans01.com/api",
+    "filter_ads": true
+  },
+  {
+    "key": "loneseal-dreamteamsscans",
+    "name": "DreamTeams Scans",
+    "url": "https://dreamteams.space",
+    "id": 4473891485969679132,
+    "lang": "id",
+    "nsfw": true,
+    "icon": "https://dreamteams.space/favicon.ico",
+    "api_url": "https://api.dreamteams.space/api",
+    "include_chapter_title": true
+  },
+  {
+    "key": "loneseal-roseveil",
+    "name": "Roseveil",
+    "url": "https://roseveil.my.id",
+    "id": 5328028029485519937,
+    "lang": "id",
+    "nsfw": false,
+    "icon": "https://roseveil.my.id/favicon.ico",
+    "api_url": "https://api.roseveil.my.id/api"
+  },
+  {
+    "key": "loneseal-soulscans",
+    "name": "Soul Scans",
+    "url": "https://s2.soulscans.fit",
+    "id": 8061354444776372735,
+    "lang": "id",
+    "nsfw": false,
+    "icon": "https://s2.soulscans.fit/favicon.ico",
+    "api_url": "https://s2.soulscans.fit/api"
+  }
+]

@@ -25,6 +25,8 @@
   "lang": "all",
   "nsfw": true,
   "icon": "https://cdn.jsdelivr.net/gh/keiyoushi/extensions-source@main/lib-multisrc/kemono/res/mipmap-xhdpi/ic_launcher.png",
-  "icon_on_img_host": false
+  "icon_on_img_host": false,
+  "flat_post_detail": true,
+  "img_on_img_host": true
  }
 ]

@@ -68,6 +68,46 @@
     ]
   },
   {
+    "key": "mangacatalog-readberserkmanga",
+    "name": "Read Berserk Manga",
+    "url": "https://readberserk.com",
+    "id": 4917014756556380981,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://icons.duckduckgo.com/ip3/readberserk.com.ico",
+    "variant": "berserk",
+    "entries": [
+      {
+        "name": "Berserk",
+        "path": "/manga/berserk/"
+      },
+      {
+        "name": "Guidebook",
+        "path": "/manga/berserk-official-guidebook/"
+      },
+      {
+        "name": "Colored",
+        "path": "/manga/berserk-colored/"
+      },
+      {
+        "name": "Duranki",
+        "path": "/manga/duranki/"
+      },
+      {
+        "name": "Gigantomakhia",
+        "path": "/manga/gigantomakhia/"
+      },
+      {
+        "name": "Futatabi",
+        "path": "/manga/futatabi/"
+      },
+      {
+        "name": "Berserk Spoilers & RAW",
+        "path": "/manga/berserk-spoilers-raw/"
+      }
+    ]
+  },
+  {
     "key": "mangacatalog-readbluelockmangaonline",
     "name": "Read Blue Lock Manga Online",
     "url": "https://ww3.bluelockread.com",

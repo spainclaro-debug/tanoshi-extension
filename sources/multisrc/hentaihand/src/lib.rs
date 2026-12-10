@@ -43,6 +43,9 @@ const DETAIL_CACHE_MAX: usize = 16;
 const QUERY_CACHE_MAX: usize = 32;
 /// Bounded per-attempt backoff for flaky image CDNs.
 const IMAGE_RETRY_DELAY: Duration = Duration::from_millis(350);
+/// One bounded retry for transient API failures (connection reset, timeout);
+/// definite HTTP 4xx answers are never retried.
+const TRANSIENT_RETRY_DELAY: Duration = Duration::from_millis(400);
 
 /// One site/source configuration from the embedded `sites.json`.
 #[derive(Clone, Debug, Deserialize)]
@@ -378,11 +381,24 @@ impl Default for HentaiHand {
 impl HentaiHand {
     fn api_get(&self, path: &str) -> Result<String> {
         let url = format!("{}{}", self.site.base(), path);
-        log::debug!("{NAME}: GET {url}");
         let referer = self.site.referer();
         let headers = [("Accept", "application/json"), ("Referer", referer.as_str())];
-        self.client
-            .fetch_text_with_headers(&url, &headers)
+        let mut last_error: Option<anyhow::Error> = None;
+        for attempt in 1..=2u32 {
+            log::debug!("{NAME}: GET {url} (attempt {attempt})");
+            match self.client.fetch_text_with_headers(&url, &headers) {
+                Ok(body) => return Ok(body),
+                Err(error) => {
+                    let retryable = !format!("{error:#}").contains("http status: 4");
+                    last_error = Some(error);
+                    if !retryable || attempt == 2 {
+                        break;
+                    }
+                    std::thread::sleep(TRANSIENT_RETRY_DELAY);
+                }
+            }
+        }
+        Err(last_error.unwrap_or_else(|| anyhow!("{NAME}: requesting {url}")))
             .with_context(|| format!("{}: requesting {url}", self.site.key))
     }
 

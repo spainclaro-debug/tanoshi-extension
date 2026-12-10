@@ -82,23 +82,6 @@
   "nsfw": false
  },
  {
-  "key": "mangathemesia-comicasura",
-  "name": "Comic Asura",
-  "url": "https://comicasura.net",
-  "id": 499082788596590240,
-  "lang": "en",
-  "nsfw": false,
-  "listing": "advanced_search",
-  "search_sel": ".grid > a[href*=manga], .flex-wrap.flex a[href*=manga]",
-  "title_sel": ".comic-title-content",
-  "thumb_sel": "img[alt=poster]",
-  "desc_sel": ".comic-content.mobile",
-  "chapter_sel": ".chapter-items",
-  "chapter_name_sel": ".text-sm.text-white",
-  "page_sel": "div > img.object-cover.mx-auto",
-  "date_format": "%B %d %Y"
- },
- {
   "key": "mangathemesia-dojingnet",
   "name": "Dojing.net",
   "url": "https://dojing.net",
@@ -261,7 +244,7 @@
  {
   "key": "mangathemesia-kombatch",
   "name": "Kombatch",
-  "url": "https://kombatch.cc",
+  "url": "https://kumapoi.cc",
   "id": 911623545095065045,
   "lang": "id",
   "nsfw": true
@@ -334,7 +317,7 @@
  {
   "key": "mangathemesia-kumapoi",
   "name": "KumaPoi",
-  "url": "https://kumapoi.info",
+  "url": "https://kumapoi.cc",
   "id": 5075847076783200426,
   "lang": "id",
   "nsfw": true
@@ -451,7 +434,7 @@
  {
   "key": "mangathemesia-manhwadesu",
   "name": "ManhwaDesu",
-  "url": "https://manhwadesu.rest",
+  "url": "https://manhwadesu.plus",
   "id": 8258394658125354785,
   "lang": "id",
   "nsfw": true,
@@ -546,6 +529,14 @@
   "nsfw": true
  },
  {
+  "key": "mangathemesia-nekoscans",
+  "name": "NekoScans",
+  "url": "https://nekoproject.org",
+  "id": 8396340084333456288,
+  "lang": "es",
+  "nsfw": false
+ },
+ {
   "key": "mangathemesia-ngomik",
   "name": "Ngomik (unoriginal)",
   "url": "https://02.ngomik.cc",
@@ -579,15 +570,6 @@
   "nsfw": true
  },
  {
-  "key": "mangathemesia-one668manga",
-  "name": "1668Manga",
-  "url": "https://1668manga.com",
-  "id": 3511888750873871322,
-  "lang": "th",
-  "nsfw": false,
-  "referer": false
- },
- {
   "key": "mangathemesia-raindropfansub",
   "name": "Raindrop Fansub",
   "url": "https://www.raindropteamfan.com",
@@ -601,14 +583,6 @@
   "url": "https://rakuentranslations.com",
   "id": 1527666187989988991,
   "lang": "es",
-  "nsfw": false
- },
- {
-  "key": "mangathemesia-reapertrans",
-  "name": "ReaperTrans",
-  "url": "https://reapertrans.com",
-  "id": 9050053825457509475,
-  "lang": "th",
   "nsfw": false
  },
  {
@@ -653,15 +627,6 @@
   "nsfw": true
  },
  {
-  "key": "mangathemesia-shijiescans",
-  "name": "Shijie Scans",
-  "url": "https://shijiescans.com",
-  "id": 876756264275379458,
-  "lang": "tr",
-  "nsfw": false,
-  "dir": "/seri"
- },
- {
   "key": "mangathemesia-singmanga",
   "name": "SingManga",
   "url": "https://www.sing-manga.com",
@@ -704,7 +669,7 @@
  {
   "key": "mangathemesia-summertoon",
   "name": "SummerToon",
-  "url": "https://summertoons.site",
+  "url": "https://summertoons.online",
   "id": 1346985078461508977,
   "lang": "tr",
   "nsfw": false,

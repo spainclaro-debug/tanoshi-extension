@@ -44,49 +44,52 @@ with one catalog entry per site: all entries of a theme point at the same `.so`,
 plugin selects its site configuration from the installed file name at runtime. Installing
 one catalog entry still installs one extension (one Tanoshi source).
 
-The catalog currently contains **426 installable entries** against the
-Keiyoushi index of **2026-12-04**: 24 individual/upstream extensions (including
-Asura Scans and the adult gallery ports BuonDua, CosplayTele, Everia.club, FoamGirl,
-Junmeitu, MissKon, Mitaku, OSOSEDKI, Photos18, RokuHentai) and **402 verified theme
-sources** (Madara 113, MangaThemesia 70, GalleryAdults 62, HentaiHand 38, ZeistManga 24,
-MangaCatalog 15, Gigaviewer 12, YiiMadara 12, Mangaverse 14, Yiimanga 10, Masonry 7,
-Foolslide 6, PizzaReader 6, Keyoapp 4, WPComics 3, Kemono 2, InitManga 2, UzayManga 1,
-MCCMS 1), of which **216 are NSFW/18+** sources. The catalog includes **NSFW / 18+**
-sources; they are reported as NSFW by the server. Only sites that were verified
-end-to-end against the live site (listings, details, chapters, pages, image download) are
-listed.
+The catalog currently contains **449 installable entries** against the
+Keiyoushi index of **2026-12-10**: 27 individual/upstream extensions (Asura Scans,
+Web Fandom, TopManga, El Shonen Semanal and the adult gallery ports) and **422 verified
+theme sources** (Madara 112, MangaThemesia 65, GalleryAdults 62, HentaiHand 38,
+ZeistManga 26, MangaCatalog 16, Mangaverse 14, Gigaviewer 12, YiiMadara 12, Yiimanga 12,
+Masonry 7, Foolslide 7, UzayManga 7, PizzaReader 5, Iken 5, Solomanga 5, Keyoapp 4,
+WPComics 4, Loneseal 4, Kemono 3, MCCMS 1, InitManga 1), of which **222 are NSFW/18+**
+sources. The catalog includes **NSFW / 18+ sources**; they are reported as NSFW by the
+server. Only sites that were verified end-to-end against the live site (listings,
+details, chapters, pages, image download) are listed.
 
-**Asura Scans** was added in this pass (API-only: the site HTML is Cloudflare-blocked;
-lists/detail/chapters/pages come from `api.asurascans.com`, premium/early-access chapters
-are skipped, and tile-scrambled reader pages are descrambled in Rust).
+### Upstream refresh notes (2026-12-04 → 2026-12-10)
 
-### Performance work (2026-12-04)
-
-The ports were optimized while refreshing:
-- larger listing pages where the source supports it (Madara 25→50 cards, Atsumaru
-  40→100, QiScans 20→100, Everia.club/CosplayTele/Photos18 20→100), cutting the number
-  of requests per page;
-- bounded per-worker caches (detail/series pages and API bootstrap data) so
-  detail→chapters no longer fetches the same page twice — roughly half the series
-  requests per manga open in Madara, MangaThemesia, GalleryAdults, HentaiHand,
-  ZeistManga, MangaCatalog and Keyoapp;
-- bounded, transient-only image retry with backoff (no more repeated sleeps on 404s);
-  this also recovered several sources whose CDNs intermittently fail.
-
-### Upstream refresh notes (2026-11-27 → 2026-12-04)
-
-- Re-verified every published source. Some sites went down or changed and were removed
-  from the catalog (e.g. mangacatalog's berserk/bleach host, keyoapp's suryascans,
-  Madara's chapter-protected hosts); a few recovered (koreliscans, lightsaberscanlation).
-- MangaDex feed fix (external chapters skipped), Atsumaru 1.6.29, MangaBall moved to
-  `mangaball.net`, and Madara's locked/login-required chapter handling were carried over.
+- Every published source was re-run live against the new Keiyoushi tree; sites that died
+  or changed were dropped rather than shipped broken.
+- **New individual ports:** Web Fandom (ru, DRF API), TopManga (en, app API with
+  `X-App-Install` header), El Shonen Semanal (es, embedded catalogue JSON). **New theme
+  families:** Loneseal (4 sources, incl. live tile-descrambling for Dream Teams),
+  Iken (5) and Solomanga (5). UzayManga recovered from 1→7 verified sites after its CDN
+  migration, Yiimanga 10→12, Foolslide 6→7, WPComics 3→4, Kemono 2→3 (Pawchive added with
+  its own DTO shape), MangaCatalog 15→16 (readberserk.com is back), ZeistManga 24→26.
+- MangaRead/Mangasushi bumped to upstream v0.6.66 (build.gradle-only change), and the gallery
+  ports gained a 1-entry detail-page cache (detail→chapters→pages now 1 request
+  instead of 3), and Madara gained `AdminAjaxGetChapters` support plus per-site `Cookie`
+  headers for sites that gate markup behind a preference.
+- Some bundles shrank because sites are currently down: Madara 113→112 (upstream removed
+  5 sources; +8 recovered, −9 dead), MangaThemesia 70→65 (8 sites down, several on a
+  shared Cloudflare-522 outage; +3 recovered), InitManga 2→1 (page-image gate changed),
+  PizzaReader 6→5 (domains moved).
 - **MadaraDex stays removed** (reader needs a Cloudflare Turnstile + WebView challenge).
-- **HentaiHand** currently answers a site-wide Cloudflare challenge from our network; its
-  last-known-good 38 entries are retained and should be re-verified when the challenge
-  lifts. **Manhuarm** (8 sources) couldn't be ported because both mirrors are
-  Cloudflare-blocked from here and its reader needs a translated-image composition stack.
-- ComicIViewer remains implemented but unpublished (all sites geo-block non-Japanese
+- **HentaiHand** still answers a site-wide Cloudflare challenge from our network; its
+  last-known-good 38 entries are retained for re-verification when the challenge lifts.
+  **Manhuarm** remains blocked (both mirrors Cloudflare-challenged; complex reader).
+  ComicIViewer remains implemented but unpublished (all sites geo-block non-Japanese
   networks).
+
+### Performance work (carried across refreshes)
+
+- larger listing pages where the source supports it (Madara 25→50 cards, Atsumaru
+  40→100, QiScans 20→100, Everia.club/CosplayTele/Photos18 20→100), cutting requests
+  per page;
+- bounded per-worker caches for detail/series pages and API bootstrap data — roughly
+  half the series requests per manga open in the theme bundles, and 3→1 detail-page
+  requests in the gallery ports;
+- bounded, transient-only image retry with backoff, which also recovered several flaky
+  CDN sources.
 
 **Install in batches.** Every installed extension starts its own worker process inside
 > the server. Installing hundreds of extensions at once can exhaust a phone's memory;

@@ -1,0 +1,78 @@
+[
+  {
+    "key": "solomanga-kaijimangaonline",
+    "name": "Kaiji Manga Online",
+    "url": "https://w9.kaijimanga.com",
+    "id": 4534836110470234374,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://w9.kaijimanga.com/favicon.ico",
+    "manga_title": "Kaiji"
+  },
+  {
+    "key": "solomanga-onepunchmanonline",
+    "name": "One Punch Man Online",
+    "url": "https://w21.1punchman.com",
+    "id": 897097334505121559,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://w21.1punchman.com/favicon.ico",
+    "manga_title": "One Punch Man",
+    "chapter_selector": "#ceo_latest_comics_widget-3 a",
+    "image_hosts": [
+      "images.mangafreak.me"
+    ],
+    "no_referer": true,
+    "author": "ONE",
+    "artist": "Murata Yusuke",
+    "status": "Ongoing",
+    "genre": "Action, Comedy, Superhero, Seinen",
+    "description_override": "One-Punch Man is a superhero who has trained so hard that his hair has fallen out, and who can overcome any enemy with one punch."
+  },
+  {
+    "key": "solomanga-theexiledheavyknightmangaonline",
+    "name": "Read The Exiled Heavy Knight Manga Online",
+    "url": "https://w4.theexiledheavyknight.com",
+    "id": 7393909338134202317,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://w4.theexiledheavyknight.com/favicon.ico",
+    "manga_title": "The Exiled Heavy Knight",
+    "chapter_selector": "ul.scroll-sm a",
+    "image_hosts": [
+      "pic.readkakegurui.com"
+    ],
+    "chapter_name_span": true
+  },
+  {
+    "key": "solomanga-maidsamamangaonline",
+    "name": "Read Maid Sama Manga Online",
+    "url": "https://w14.maid-sama.com",
+    "id": 7167497376777041176,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://w14.maid-sama.com/favicon.ico",
+    "manga_title": "Maid Sama"
+  },
+  {
+    "key": "solomanga-ruridragonmangaonline",
+    "name": "RuriDragon Manga Online",
+    "url": "https://w2.ruridragon.com",
+    "id": 2796812439185810666,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://w2.ruridragon.com/favicon.ico",
+    "manga_title": "RuriDragon"
+  },
+  {
+    "key": "solomanga-thebeginningaftertheendmangaonline",
+    "name": "Read The Beginning After The End Manga Online",
+    "url": "https://w22.thebeginningaftertheendmanga.com",
+    "id": 1751128597475577885,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://w22.thebeginningaftertheendmanga.com/favicon.ico",
+    "manga_title": "The Beginning After The End",
+    "chapter_selector": ".kt-svg-icon-list a"
+  }
+]

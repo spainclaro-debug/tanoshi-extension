@@ -107,7 +107,11 @@ pub fn creator_icon(site: &Site, service: &str, user: &str) -> String {
 
 /// Working image URL for an attachment path: the site's thumbnail endpoint.
 pub fn thumbnail_url(site: &Site, path: &str) -> String {
-    format!("{}/thumbnail/data{path}", site.base())
+    if site.img_on_img_host {
+        format!("{}/thumbnail/data{path}", image_cdn(site))
+    } else {
+        format!("{}/thumbnail/data{path}", site.base())
+    }
 }
 
 fn ensure_leading_slash(path: &str) -> String {

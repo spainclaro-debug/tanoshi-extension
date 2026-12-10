@@ -114,6 +114,24 @@
       "plugin": "mccms_multisrc",
       "sites": "sources/multisrc/mccms/sites.json",
       "verified": "sources/multisrc/mccms/verified.json"
+    },
+    {
+      "theme": "loneseal",
+      "plugin": "loneseal_multisrc",
+      "sites": "sources/multisrc/loneseal/sites.json",
+      "verified": "sources/multisrc/loneseal/verified.json"
+    },
+    {
+      "theme": "iken",
+      "plugin": "iken_multisrc",
+      "sites": "sources/multisrc/iken/sites.json",
+      "verified": "sources/multisrc/iken/verified.json"
+    },
+    {
+      "theme": "solomanga",
+      "plugin": "solomanga_multisrc",
+      "sites": "sources/multisrc/solomanga/sites.json",
+      "verified": "sources/multisrc/solomanga/verified.json"
     }
   ]
 }

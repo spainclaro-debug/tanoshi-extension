@@ -89,5 +89,35 @@
   "popular_slug": "seri",
   "latest_slug": "son-guncellemeler",
   "utc_offset": 3
+ },
+ {
+  "key": "initmanga-mangadrama-en",
+  "name": "Manga Drama",
+  "url": "https://mangadrama.com",
+  "id": 3174596843279946873,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://mangadrama.com/favicon.ico",
+  "dir": "manga",
+  "popular_slug": "manga-ranking",
+  "latest_slug": "recently-updated",
+  "utc_offset": 8,
+  "author_label": "Author",
+  "artist_label": "Illustrator",
+  "chapter_prefix": "Chapter",
+  "alt_title_label": "Alternative title"
+ },
+ {
+  "key": "initmanga-siyahmelek-tr",
+  "name": "Siyah Melek",
+  "url": "https://siyahmelek.my",
+  "id": 3737240362254347902,
+  "lang": "tr",
+  "nsfw": true,
+  "icon": "https://siyahmelek.my/favicon.ico",
+  "dir": "manga",
+  "popular_slug": "manga-ranking",
+  "latest_slug": "recently-updated",
+  "utc_offset": 3
  }
 ]

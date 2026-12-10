@@ -96,6 +96,10 @@ pub struct Site {
     pub chapter_selector: Option<String>,
     #[serde(default)]
     pub pages_selector: Option<String>,
+    /// Optional raw `Cookie` header sent with every request (some sites gate the
+    /// theme markup behind a preference cookie, e.g. `mtp_view=classic`).
+    #[serde(default)]
+    pub cookies: Option<String>,
 }
 
 fn default_string_en() -> String {
@@ -261,17 +265,40 @@ impl Default for Madara {
 }
 
 impl Madara {
-    fn xhr_headers(&self) -> Vec<(&str, &str)> {
-        vec![
-            ("X-Requested-With", "XMLHttpRequest"),
-            ("Referer", self.site.referer().leak()),
-        ]
+    /// Request headers for XHR calls, including the site's optional Cookie.
+    fn xhr_headers(&self) -> Vec<(&'static str, String)> {
+        let mut headers = vec![
+            ("X-Requested-With", "XMLHttpRequest".to_string()),
+            ("Referer", self.site.referer()),
+        ];
+        if let Some(cookies) = &self.site.cookies {
+            headers.push(("Cookie", cookies.clone()));
+        }
+        headers
+    }
+
+    /// Plain GET headers (Referer + optional Cookie).
+    fn page_headers(&self) -> Vec<(&'static str, String)> {
+        let mut headers = vec![("Referer", self.site.referer())];
+        if let Some(cookies) = &self.site.cookies {
+            headers.push(("Cookie", cookies.clone()));
+        }
+        headers
+    }
+
+    fn borrowed<'a>(headers: &'a [(&'static str, String)]) -> Vec<(&'static str, &'a str)> {
+        headers
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect()
     }
 
     fn get_page(&self, url: &str) -> Result<Html> {
+        let headers = self.page_headers();
+        let borrowed = Self::borrowed(&headers);
         let body = self
             .client
-            .fetch_text_with_headers(url, &[("Referer", &self.site.referer())])
+            .fetch_text_with_headers(url, &borrowed)
             .with_context(|| format!("{}: requesting {url}", self.site.key))?;
         Ok(Html::parse_document(&body))
     }
@@ -289,9 +316,11 @@ impl Madara {
                 }
             }
         }
+        let headers = self.page_headers();
+        let borrowed = Self::borrowed(&headers);
         let body = self
             .client
-            .fetch_text_with_headers(url, &[("Referer", &self.site.referer())])
+            .fetch_text_with_headers(url, &borrowed)
             .with_context(|| format!("{}: requesting {url}", self.site.key))?;
         if let Ok(mut cache) = self.page_cache.lock() {
             cache.remove(url);
@@ -316,11 +345,38 @@ impl Madara {
     }
 
     fn post(&self, url: &str, form: &[(&str, &str)]) -> Result<Html> {
+        let headers = self.xhr_headers();
+        let borrowed = Self::borrowed(&headers);
         let (body, _cookies) = self
             .client
-            .post_form_with_headers(url, form, &self.xhr_headers())
+            .post_form_with_headers(url, form, &borrowed)
             .with_context(|| format!("{}: requesting {url}", self.site.key))?;
         Ok(Html::parse_document(&body))
+    }
+
+    /// POST a form and parse the JSON `data.html` chapter list returned by the
+    /// theme's `wp-manga-get-chapters` endpoint (ChapterMode.AdminAjaxGetChapters).
+    fn post_admin_get_chapters(&self, url: &str, manga_id: i64) -> Result<Html> {
+        let headers = self.xhr_headers();
+        let borrowed = Self::borrowed(&headers);
+        let id = manga_id.to_string();
+        let form = [
+            ("action", "wp-manga-get-chapters"),
+            ("manga_id", id.as_str()),
+            ("offset", "0"),
+        ];
+        let (body, _cookies) = self
+            .client
+            .post_form_with_headers(url, &form, &borrowed)
+            .with_context(|| format!("{}: requesting {url}", self.site.key))?;
+        let value: serde_json::Value = serde_json::from_str(&body)
+            .with_context(|| format!("{}: decoding chapter JSON from {url}", self.site.key))?;
+        let html = value
+            .get("data")
+            .and_then(|data| data.get("html"))
+            .and_then(|html| html.as_str())
+            .unwrap_or_default();
+        Ok(Html::parse_document(html))
     }
 
     /// One archive page: either the theme's admin-ajax endpoint or the HTML
@@ -431,6 +487,14 @@ impl Madara {
                     ("manga", &id.to_string()),
                 ];
                 let fragment = self.post(&ajax, &form)?;
+                chapters = parse::chapters(&self.site, &fragment);
+            }
+            "admin_get" => {
+                let id = parse::post_id(&document.html()).ok_or_else(|| {
+                    anyhow!("{}: wp-manga-get-chapters manga id not found", self.site.key)
+                })?;
+                let ajax = format!("{}/wp-admin/admin-ajax.php", self.site.base());
+                let fragment = self.post_admin_get_chapters(&ajax, id)?;
                 chapters = parse::chapters(&self.site, &fragment);
             }
             "ajax_paginated" => {
@@ -558,14 +622,18 @@ impl Extension for Madara {
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {
         let referer = self.site.referer();
+        let image_headers: Vec<(&str, &str)> = match self.site.cookies.as_deref() {
+            Some(cookies) => vec![("Cookie", cookies)],
+            None => Vec::new(),
+        };
         let mut last_error: Option<anyhow::Error> = None;
         let mut backoff = Duration::from_millis(250);
         for attempt in 1..=4u32 {
             // The last attempt drops the Referer for CDNs that reject it.
             let fetch = if attempt == 4 {
-                self.client.fetch_image_with_headers(&url, None, &[])
+                self.client.fetch_image_with_headers(&url, None, &image_headers)
             } else {
-                self.client.fetch_image_with_headers(&url, Some(&referer), &[])
+                self.client.fetch_image_with_headers(&url, Some(&referer), &image_headers)
             };
             match fetch {
                 Ok(bytes) => return Ok(bytes),

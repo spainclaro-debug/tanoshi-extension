@@ -5,10 +5,9 @@
     "url": "https://erisscans.com",
     "id": 8358420357808595754,
     "lang": "en",
-    "nsfw": false,
+    "nsfw": true,
     "icon": "https://icons.duckduckgo.com/ip3/erisscans.com.ico",
-    "variant": "classic",
-    "detail_mode": "erisscans"
+    "variant": "classic"
   },
   {
     "key": "keyoapp-kewnscans",
@@ -29,8 +28,7 @@
     "nsfw": false,
     "icon": "https://icons.duckduckgo.com/ip3/nyanukafe.com.ico",
     "variant": "classic",
-    "popular_mode": "splide",
-    "detail_mode": "nyanukafe"
+    "popular_mode": "splide"
   },
   {
     "key": "keyoapp-writerscans",

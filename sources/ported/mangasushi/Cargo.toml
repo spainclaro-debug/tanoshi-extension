@@ -1,6 +1,6 @@
 [package]
 name = "mangasushi"
-version = "0.6.61"
+version = "0.6.66"
 edition.workspace = true
 
 [lib]
