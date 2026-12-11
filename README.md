@@ -1,17 +1,49 @@
 # Tanoshi extensions
 
-Prebuilt extensions (sources) for the **[Tanoshi Mobile Server APK](https://github.com/spainclaro-debug/tanoshi-mobile)** — the standalone Android app that bundles the Tanoshi manga server. This is the extension repository the app can install from at runtime.
+Prebuilt extensions (sources) for the **[Tanoshi Mobile Server APK](https://github.com/spainclaro-debug/tanoshi-mobile)** — the standalone Android app that bundles the Tanoshi manga server — **and for [Yakushi Server for iOS](https://github.com/spainclaro-debug/yakushi-ios)**, the same server running natively on iPhone. This is the extension repository both apps install from at runtime.
 
-> **Android-only.** These plugins are native `aarch64-linux-android` shared objects built for the Tanoshi server bundled in the Tanoshi Mobile Server APK (Tanoshi 0.40.0 / `tanoshi-lib` 0.38.0). They **do not work** with the Termux package, the desktop/server builds of Tanoshi, or Tachiyomi/Keiyoushi/Mihon. They are not Android APKs.
+> **Two platform builds, one catalog shape.** Every published source exists in
+> both directories:
+>
+> | Platform | Path | Format |
+> | --- | --- | --- |
+> | Android | `android/extensions/plugins/lib<name>.so` | `aarch64-linux-android` shared object for Tanoshi 0.40.0 / `tanoshi-lib` 0.38.0 |
+> | iOS | `ios/extensions/plugins/<name>.dylib` | arm64 Mach-O dynamic library for [Yakushi Server for iOS](https://github.com/spainclaro-debug/yakushi-ios) (iOS 15+) |
+>
+> They **do not work** with the Termux package, the desktop/server builds of
+> Tanoshi, Tachiyomi/Keiyoushi/Mihon, or on a non-arm64 iOS device. They are not
+> APKs and not IPAs.
 
 ## Add this repository to the app
+
+### Android (Tanoshi Mobile Server)
 
 Open the app → **Sources** tab → **Add repository**, then paste either:
 
 - GitHub repository link: **`https://github.com/spainclaro-debug/tanoshi-extension`**
 - or the direct catalog URL: **`https://raw.githubusercontent.com/spainclaro-debug/tanoshi-extension/main/android/extensions/index.json`**
 
-The app lists the extensions below and installs/updates them over HTTPS after verifying the size and SHA-256 of each `.so`. Installing or removing an extension requires restarting the server (the app shows a **Server restart needed** prompt). Extensions are managed **only** in the app's Sources tab; the embedded Tanoshi web UI no longer offers install/uninstall actions.
+The app lists the extensions below and installs/updates them over HTTPS after
+verifying the size and SHA-256 of each `.so`. Installing or removing an
+extension requires restarting the server (the app shows a **Server restart
+needed** prompt).
+
+### iOS (Yakushi Server for iOS)
+
+Open the app → the floating server button → **Sources** → **Repository** →
+**Add repository…**, then paste the GitHub repository link or the catalog URL:
+
+- **`https://raw.githubusercontent.com/spainclaro-debug/tanoshi-extension/main/ios/extensions/index.json`**
+
+The iOS app probes `ios/extensions/index.json` first for the built-in default
+repository, so with the GitHub link it finds the arm64 builds automatically. It
+downloads the `.dylib`, verifies size and SHA-256, ad-hoc signs it with `ldid`,
+installs it into the server's plugins directory and restarts the server. If a
+repository only ships Android `.so` files the app says so instead of offering
+binaries that cannot load.
+
+Extensions are managed **only** in the app's Sources tab; the embedded Tanoshi
+web UI does not offer install/uninstall actions.
 
 ## Included extensions
 
@@ -104,8 +136,11 @@ The Rust ports are ports of [Keiyoushi](https://github.com/keiyoushi/extensions-
 ```
 .
 ├── android/extensions/
-│   ├── index.json                 # catalog the app fetches
-│   └── plugins/lib<name>.so       # prebuilt extensions
+│   ├── index.json                 # catalog the Android app fetches
+│   └── plugins/lib<name>.so       # prebuilt Android extensions
+├── ios/extensions/
+│   ├── index.json                 # catalog the iOS app fetches (same sources)
+│   └── plugins/<name>.dylib       # prebuilt arm64 iOS extensions
 ├── tanoshi-extensions.json        # same catalog at the repo root (convenience)
 ├── sources/
 │   ├── ported/<name>/             # Rust source of each individually ported extension
@@ -117,6 +152,7 @@ The Rust ports are ports of [Keiyoushi](https://github.com/keiyoushi/extensions-
 ├── tools/
 │   ├── build_extension.sh         # build a source into plugins/lib<name>.so
 │   ├── catalog-meta.json          # human catalog fields (single source of truth)
+│   ├── make_ios_repo.py           # generate ios/extensions/ from built .dylibs
 │   ├── multisrc.json              # multisrc theme → plugin → sites/verified mapping
 │   └── update_catalog.py          # regenerate both catalogs from the plugins
 └── LICENSE
@@ -146,6 +182,8 @@ The app accepts this repository as a GitHub link because it looks for
 ```
 
 - `name` must be `^[a-z0-9][a-z0-9_-]{0,63}$`; it is also the installed file name.
+  Multi-source entries use the per-site key (e.g. `madara-fastestmanga-en`) while
+  pointing at the shared theme binary; the installed name selects the site.
 - `url` must be HTTPS and point at the exact `.so`.
 - `sha256` is optional in the app but should always be set here; the app verifies it when present.
 - `size` must be the exact byte size.
@@ -159,6 +197,40 @@ python3 tools/update_catalog.py          # rewrite android/extensions/index.json
 # (multisrc entries are generated from sources/multisrc/*/verified.json automatically)
 python3 tools/update_catalog.py --check  # verify the catalogs match the plugins (CI/pre-commit)
 ```
+
+### iOS catalog (`ios/extensions/index.json`)
+
+Same document, with an extra `ios` object per entry. `url`/`sha256` keep
+pointing at the Android build so older clients keep working:
+
+```json
+{
+  "name": "mangadex",
+  "displayName": "MangaDex",
+  "url": "https://raw.githubusercontent.com/…/android/extensions/plugins/libmangadex.so",
+  "sha256": "<android build sha256>",
+  "size": 4461728,
+  "ios": {
+    "url": "https://raw.githubusercontent.com/spainclaro-debug/tanoshi-extension/main/ios/extensions/plugins/mangadex.dylib",
+    "sha256": "<ios build sha256>",
+    "size": 3580920
+  }
+}
+```
+
+Generate it after building the arm64 dylibs (one dylib per plugin, shared by all
+of its multisrc entries):
+
+```bash
+python3 tools/make_ios_repo.py \
+    --repo . --plugins /path/to/ios-plugins \
+    --out ios/extensions
+```
+
+`--plugins` is a directory of `<plugin>.dylib` files (no `lib` prefix). The
+script writes `ios/extensions/index.json`, copies the dylibs into
+`ios/extensions/plugins/`, and keeps every entry whose Android URL maps to a
+built plugin.
 
 ## Porting / building a new extension
 
