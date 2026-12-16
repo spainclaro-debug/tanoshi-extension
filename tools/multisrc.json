@@ -86,12 +86,6 @@
       "verified": "sources/multisrc/foolslide/verified.json"
     },
     {
-      "theme": "initmanga",
-      "plugin": "initmanga_multisrc",
-      "sites": "sources/multisrc/initmanga/sites.json",
-      "verified": "sources/multisrc/initmanga/verified.json"
-    },
-    {
       "theme": "wpcomics",
       "plugin": "wpcomics_multisrc",
       "sites": "sources/multisrc/wpcomics/sites.json",
@@ -132,6 +126,12 @@
       "plugin": "solomanga_multisrc",
       "sites": "sources/multisrc/solomanga/sites.json",
       "verified": "sources/multisrc/solomanga/verified.json"
+    },
+    {
+      "theme": "zinmangaart",
+      "plugin": "zinmangaart_multisrc",
+      "sites": "sources/multisrc/zinmangaart/sites.json",
+      "verified": "sources/multisrc/zinmangaart/verified.json"
     }
   ]
 }

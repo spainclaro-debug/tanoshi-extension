@@ -19,9 +19,10 @@
 //! - reader pages expose `div#readerarea img`, with the `ts_reader.run(...)`
 //!   JSON image array as the fallback for JS-rendered readers;
 //! - covers and page images are fetched with the site root as `Referer`;
-//! - series pages are cached per worker for [`DETAIL_CACHE_TTL`] so
-//!   detail + chapter-list calls share one request, and image downloads only
-//!   retry transient CDN failures with bounded backoff.
+//! - per-worker TTL caches: series pages (shared by detail + chapters),
+//!   listing/search bodies (keyed by request URL), chapter lists and page URL
+//!   lists (keyed by path), all bounded; image downloads only retry transient
+//!   CDN failures with bounded backoff.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -47,27 +48,43 @@ const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/5
 /// path back to back, and both need the same series document.
 const DETAIL_CACHE_CAPACITY: usize = 16;
 const DETAIL_CACHE_TTL: Duration = Duration::from_secs(120);
+/// Listings/search keyed by their full request URL (so query + page + order
+/// are part of the key), cached for 90s.
+const LISTING_CACHE_CAPACITY: usize = 32;
+const LISTING_CACHE_TTL: Duration = Duration::from_secs(90);
+/// Parsed chapter lists (JSON-encoded) and page URL lists, keyed by the
+/// series/chapter URL, cached for 120s so reopening is instant.
+const CHAPTERS_CACHE_CAPACITY: usize = 24;
+const CHAPTERS_CACHE_TTL: Duration = Duration::from_secs(120);
+const PAGES_CACHE_CAPACITY: usize = 24;
+const PAGES_CACHE_TTL: Duration = Duration::from_secs(120);
 
+/// Small bounded TTL cache (oldest-entry eviction) shared by the worker's
+/// network and derived-data caches. Values are strings (HTML bodies or JSON).
 struct PageCache {
     entries: HashMap<String, (Instant, String)>,
+    capacity: usize,
+    ttl: Duration,
 }
 
 impl PageCache {
-    fn new() -> Self {
+    fn new(capacity: usize, ttl: Duration) -> Self {
         Self {
             entries: HashMap::new(),
+            capacity,
+            ttl,
         }
     }
 
-    fn get(&mut self, url: &str) -> Option<String> {
+    fn get(&mut self, key: &str) -> Option<String> {
         let now = Instant::now();
         self.entries
-            .retain(|_, (stored_at, _)| now.duration_since(*stored_at) < DETAIL_CACHE_TTL);
-        self.entries.get(url).map(|(_, body)| body.clone())
+            .retain(|_, (stored_at, _)| now.duration_since(*stored_at) < self.ttl);
+        self.entries.get(key).map(|(_, body)| body.clone())
     }
 
-    fn put(&mut self, url: &str, body: &str) {
-        if self.entries.len() >= DETAIL_CACHE_CAPACITY {
+    fn put(&mut self, key: &str, body: &str) {
+        if self.entries.len() >= self.capacity {
             let oldest = self
                 .entries
                 .iter()
@@ -78,7 +95,7 @@ impl PageCache {
             }
         }
         self.entries
-            .insert(url.to_string(), (Instant::now(), body.to_string()));
+            .insert(key.to_string(), (Instant::now(), body.to_string()));
     }
 }
 
@@ -465,6 +482,9 @@ pub struct MangaThemesia {
     icon: &'static str,
     client: RateLimitedAgent,
     detail_cache: Mutex<PageCache>,
+    listing_cache: Mutex<PageCache>,
+    chapters_cache: Mutex<PageCache>,
+    pages_cache: Mutex<PageCache>,
 }
 
 impl Default for MangaThemesia {
@@ -476,7 +496,10 @@ impl Default for MangaThemesia {
             site,
             icon,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
-            detail_cache: Mutex::new(PageCache::new()),
+            detail_cache: Mutex::new(PageCache::new(DETAIL_CACHE_CAPACITY, DETAIL_CACHE_TTL)),
+            listing_cache: Mutex::new(PageCache::new(LISTING_CACHE_CAPACITY, LISTING_CACHE_TTL)),
+            chapters_cache: Mutex::new(PageCache::new(CHAPTERS_CACHE_CAPACITY, CHAPTERS_CACHE_TTL)),
+            pages_cache: Mutex::new(PageCache::new(PAGES_CACHE_CAPACITY, PAGES_CACHE_TTL)),
         }
     }
 }
@@ -506,28 +529,34 @@ impl MangaThemesia {
         Ok(Html::parse_document(&self.fetch_body(url)?))
     }
 
+    fn cache_get(cache: &Mutex<PageCache>, key: &str) -> Option<String> {
+        cache.lock().ok().and_then(|mut cache| cache.get(key))
+    }
+
+    fn cache_put(cache: &Mutex<PageCache>, key: &str, value: &str) {
+        if let Ok(mut cache) = cache.lock() {
+            cache.put(key, value);
+        }
+    }
+
+    /// Fetch an HTML body through one of the worker's TTL caches.
+    fn fetch_cached_body(&self, cache: &Mutex<PageCache>, url: &str) -> Result<String> {
+        if let Some(body) = Self::cache_get(cache, url) {
+            log::debug!("{NAME}: cache hit for {url}");
+            return Ok(body);
+        }
+        let body = self.fetch_body(url)?;
+        Self::cache_put(cache, url, &body);
+        Ok(body)
+    }
+
     /// Series-page document, served from the per-worker cache when another
     /// call already fetched it recently (detail + chapters share it).
     fn get_detail_cached(&self, url: &str) -> Result<Html> {
-        let cached = self
-            .detail_cache
-            .lock()
-            .ok()
-            .and_then(|mut cache| cache.get(url));
-        let body = match cached {
-            Some(body) => {
-                log::debug!("{NAME}: cache hit for {url}");
-                body
-            }
-            None => {
-                let body = self.fetch_body(url)?;
-                if let Ok(mut cache) = self.detail_cache.lock() {
-                    cache.put(url, &body);
-                }
-                body
-            }
-        };
-        Ok(Html::parse_document(&body))
+        Ok(Html::parse_document(&self.fetch_cached_body(
+            &self.detail_cache,
+            url,
+        )?))
     }
 
     /// One listing page. `order` is `popular` or `update` for the theme's
@@ -559,7 +588,7 @@ impl MangaThemesia {
             _ => self.site.listing_url(page, order),
         };
 
-        let doc = self.get(&url)?;
+        let doc = Html::parse_document(&self.fetch_cached_body(&self.listing_cache, &url)?);
         let cards = parse::manga_cards(&self.site, &doc, self.site.search_selector());
         if cards.is_empty() && self.site.listing == "home" {
             return Ok(cards);
@@ -575,7 +604,7 @@ impl MangaThemesia {
         } else {
             format!("{}/page/{page}/", self.site.base())
         };
-        let doc = self.get(&url)?;
+        let doc = Html::parse_document(&self.fetch_cached_body(&self.listing_cache, &url)?);
         let root = doc.root_element();
 
         let mut out: Vec<MangaInfo> = Vec::new();
@@ -649,7 +678,7 @@ impl MangaThemesia {
             _ => self.site.search_url(page, query),
         };
 
-        let doc = self.get(&url)?;
+        let doc = Html::parse_document(&self.fetch_cached_body(&self.listing_cache, &url)?);
         Ok(parse::manga_cards(
             &self.site,
             &doc,
@@ -804,12 +833,28 @@ impl Extension for MangaThemesia {
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
         let url = self.detail_url(&path);
+        if let Some(json) = Self::cache_get(&self.chapters_cache, &url) {
+            if let Ok(chapters) = serde_json::from_str::<Vec<ChapterInfo>>(&json) {
+                log::debug!("{NAME}: chapter-list cache hit for {path}");
+                return Ok(chapters);
+            }
+        }
         let doc = self.get_detail_cached(&url)?;
-        Ok(parse::chapter_list(&self.site, &doc))
+        let chapters = parse::chapter_list(&self.site, &doc);
+        if let Ok(json) = serde_json::to_string(&chapters) {
+            Self::cache_put(&self.chapters_cache, &url, &json);
+        }
+        Ok(chapters)
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
         let url = self.site.request_url(&path);
+        if let Some(json) = Self::cache_get(&self.pages_cache, &url) {
+            if let Ok(pages) = serde_json::from_str::<Vec<String>>(&json) {
+                log::debug!("{NAME}: page-list cache hit for {path}");
+                return Ok(pages);
+            }
+        }
         let doc = self.get(&url)?;
         let pages = match self.site.pages.as_str() {
             "json" => parse::page_list_from_scripts(&self.site, &doc),
@@ -840,6 +885,9 @@ impl Extension for MangaThemesia {
             .collect();
         if pages.is_empty() {
             return Err(anyhow!("{}: no pages found at {url}", self.site.key));
+        }
+        if let Ok(json) = serde_json::to_string(&pages) {
+            Self::cache_put(&self.pages_cache, &url, &json);
         }
         Ok(pages)
     }

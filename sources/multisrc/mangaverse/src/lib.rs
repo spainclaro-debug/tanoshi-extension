@@ -27,6 +27,8 @@ use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, Sourc
 
 mod parse;
 
+mod cache;
+
 extension_utils::export_extension!(register, Mangaverse, NAME);
 
 const NAME: &str = "Mangaverse";
@@ -165,6 +167,7 @@ pub struct Mangaverse {
     site: Site,
     client: RateLimitedAgent,
     nonce: Mutex<Option<String>>,
+    cache: cache::PerfCache,
 }
 
 impl Default for Mangaverse {
@@ -174,6 +177,7 @@ impl Default for Mangaverse {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            cache: cache::PerfCache::new(),
             nonce: Mutex::new(None),
         }
     }
@@ -290,13 +294,35 @@ impl Extension for Mangaverse {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.series_grid(page)
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.series_grid(page)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        // The theme mixes every language in its chapter feed, so the original
-        // exposes no separate latest list; the series grid is language-scoped.
-        self.series_grid(page)
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            // The theme mixes every language in its chapter feed, so the original
+            // exposes no separate latest list; the series grid is language-scoped.
+            self.series_grid(page)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -305,27 +331,38 @@ impl Extension for Mangaverse {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        if page > 1 {
-            return Ok(Vec::new());
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        let query = query.unwrap_or_default();
-        let query = query.trim();
-        if query.is_empty() {
-            return self.series_grid(1);
-        }
-        let url = format!(
-            "{}/?s={}&lang={}",
-            self.site.lang_base().trim_end_matches('/'),
-            urlencoding::encode(query),
-            urlencoding::encode(&self.site.site_lang)
-        );
-        match self.get_page(&url) {
-            Ok(document) => Ok(parse::search_cards(&self.site, &document)),
-            Err(error) => {
-                log::warn!("{NAME}: search failed for {}: {error:#}", self.site.key);
-                Ok(Vec::new())
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            if page > 1 {
+                return Ok(Vec::new());
             }
+            let query = query.unwrap_or_default();
+            let query = query.trim();
+            if query.is_empty() {
+                return self.series_grid(1);
+            }
+            let url = format!(
+                "{}/?s={}&lang={}",
+                self.site.lang_base().trim_end_matches('/'),
+                urlencoding::encode(query),
+                urlencoding::encode(&self.site.site_lang)
+            );
+            match self.get_page(&url) {
+                Ok(document) => Ok(parse::search_cards(&self.site, &document)),
+                Err(error) => {
+                    log::warn!("{NAME}: search failed for {}: {error:#}", self.site.key);
+                    Ok(Vec::new())
+                }
+            }
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
         }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -335,48 +372,70 @@ impl Extension for Mangaverse {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let url = parse::absolute(&self.site.base(), &path);
-        let document = self.get_page(&url)?;
-        let mut chapters = parse::chapters(&self.site, &document, &url);
-
-        if let Some(category) = parse::load_more_category(&document) {
-            let nonce = self.nonce()?;
-            let mut page = 2;
-            while page <= MAX_MORE_PAGES {
-                let Ok(data) = self.load_more(&nonce, page, "series", Some(&category)) else {
-                    break;
-                };
-                if data.html.trim().is_empty() {
-                    break;
-                }
-                let fragment = Html::parse_fragment(&data.html);
-                let more = parse::chapters(&self.site, &fragment, &url);
-                if more.is_empty() {
-                    break;
-                }
-                for chapter in more {
-                    if !chapters.iter().any(|existing| existing.path == chapter.path) {
-                        chapters.push(chapter);
-                    }
-                }
-                if !data.has_more {
-                    break;
-                }
-                page += 1;
-            }
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let url = parse::absolute(&self.site.base(), &path);
+            let document = self.get_page(&url)?;
+            let mut chapters = parse::chapters(&self.site, &document, &url);
 
-        Ok(chapters)
+            if let Some(category) = parse::load_more_category(&document) {
+                let nonce = self.nonce()?;
+                let mut page = 2;
+                while page <= MAX_MORE_PAGES {
+                    let Ok(data) = self.load_more(&nonce, page, "series", Some(&category)) else {
+                        break;
+                    };
+                    if data.html.trim().is_empty() {
+                        break;
+                    }
+                    let fragment = Html::parse_fragment(&data.html);
+                    let more = parse::chapters(&self.site, &fragment, &url);
+                    if more.is_empty() {
+                        break;
+                    }
+                    for chapter in more {
+                        if !chapters.iter().any(|existing| existing.path == chapter.path) {
+                            chapters.push(chapter);
+                        }
+                    }
+                    if !data.has_more {
+                        break;
+                    }
+                    page += 1;
+                }
+            }
+
+            Ok(chapters)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let url = parse::absolute(&self.site.base(), &path);
-        let document = self.get_page(&url)?;
-        let pages = parse::pages(&document);
-        if pages.is_empty() {
-            return Err(anyhow!("{}: no page images found at {url}", self.site.key));
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(pages)
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let url = parse::absolute(&self.site.base(), &path);
+            let document = self.get_page(&url)?;
+            let pages = parse::pages(&document);
+            if pages.is_empty() {
+                return Err(anyhow!("{}: no page images found at {url}", self.site.key));
+            }
+            Ok(pages)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

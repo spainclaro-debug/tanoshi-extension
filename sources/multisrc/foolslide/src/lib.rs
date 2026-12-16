@@ -24,6 +24,8 @@ use scraper::Html;
 use serde::Deserialize;
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
+
 extension_utils::export_extension!(register, FoolSlide, NAME);
 
 const NAME: &str = "FoolSlide";
@@ -157,6 +159,7 @@ fn selected_site() -> Site {
 pub struct FoolSlide {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for FoolSlide {
@@ -166,6 +169,7 @@ impl Default for FoolSlide {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -387,17 +391,39 @@ impl Extension for FoolSlide {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        let page = page.max(1);
-        let url = self.site.prefixed(&format!("/directory/{page}/"));
-        let document = self.fetch_document(&url)?;
-        Ok(self.parse_listing(&document))
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let page = page.max(1);
+            let url = self.site.prefixed(&format!("/directory/{page}/"));
+            let document = self.fetch_document(&url)?;
+            Ok(self.parse_listing(&document))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        let page = page.max(1);
-        let url = self.site.prefixed(&format!("/latest/{page}/"));
-        let document = self.fetch_document(&url)?;
-        Ok(self.parse_listing(&document))
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let page = page.max(1);
+            let url = self.site.prefixed(&format!("/latest/{page}/"));
+            let document = self.fetch_document(&url)?;
+            Ok(self.parse_listing(&document))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -406,12 +432,23 @@ impl Extension for FoolSlide {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        let query = query.trim();
-        if query.is_empty() || page > 1 {
-            return Ok(Vec::new());
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        self.search(query)
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            let query = query.trim();
+            if query.is_empty() || page > 1 {
+                return Ok(Vec::new());
+            }
+            self.search(query)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -450,74 +487,96 @@ impl Extension for FoolSlide {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let (url, body) = self.detail_body(&path)?;
-        let document = Html::parse_document(&body);
-        let selector = scraper::Selector::parse("div.group div.element, div.list div.element")
-            .expect("selector");
-        let anchor_selector = scraper::Selector::parse("a[title]").expect("selector");
-        let date_selector = scraper::Selector::parse("div.meta_r").expect("selector");
-        let base = self.site.base();
-        let mut chapters = Vec::new();
-        for element in document.select(&selector) {
-            let Some(anchor) = element.select(&anchor_selector).next() else {
-                continue;
-            };
-            let title = anchor.text().collect::<String>().trim().to_string();
-            let Some(chapter_path) = anchor
-                .value()
-                .attr("href")
-                .and_then(|href| site_path(&base, href))
-            else {
-                continue;
-            };
-            let uploaded = element
-                .select(&date_selector)
-                .next()
-                .map(|element| chapter_date(&element.text().collect::<String>()))
-                .unwrap_or(0);
-            chapters.push(ChapterInfo {
-                source_id: self.site.id,
-                title,
-                path: chapter_path,
-                number: 0.0,
-                scanlator: None,
-                uploaded,
-            });
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        if chapters.is_empty() {
-            bail!("{}: no chapters found at {url}", self.site.key);
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let (url, body) = self.detail_body(&path)?;
+            let document = Html::parse_document(&body);
+            let selector = scraper::Selector::parse("div.group div.element, div.list div.element")
+                .expect("selector");
+            let anchor_selector = scraper::Selector::parse("a[title]").expect("selector");
+            let date_selector = scraper::Selector::parse("div.meta_r").expect("selector");
+            let base = self.site.base();
+            let mut chapters = Vec::new();
+            for element in document.select(&selector) {
+                let Some(anchor) = element.select(&anchor_selector).next() else {
+                    continue;
+                };
+                let title = anchor.text().collect::<String>().trim().to_string();
+                let Some(chapter_path) = anchor
+                    .value()
+                    .attr("href")
+                    .and_then(|href| site_path(&base, href))
+                else {
+                    continue;
+                };
+                let uploaded = element
+                    .select(&date_selector)
+                    .next()
+                    .map(|element| chapter_date(&element.text().collect::<String>()))
+                    .unwrap_or(0);
+                chapters.push(ChapterInfo {
+                    source_id: self.site.id,
+                    title,
+                    path: chapter_path,
+                    number: 0.0,
+                    scanlator: None,
+                    uploaded,
+                });
+            }
+            if chapters.is_empty() {
+                bail!("{}: no chapters found at {url}", self.site.key);
+            }
+            Ok(chapters)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
         }
-        Ok(chapters)
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let url = if path.starts_with("http") {
-            path.clone()
-        } else {
-            format!("{}{}", self.site.base(), path)
-        };
-        let body = self.fetch_content(&url)?;
-        let start = body
-            .find("var pages = ")
-            .map(|index| index + "var pages = ".len())
-            .ok_or_else(|| anyhow!("{}: no 'var pages' blob at {url}", self.site.key))?;
-        let rest = &body[start..];
-        let end = rest.find("];").map(|index| index + 1).unwrap_or(rest.len());
-        let json = &rest[..end];
-        let value: serde_json::Value =
-            serde_json::from_str(json).with_context(|| format!("decoding page list at {url}"))?;
-        let base = self.site.base();
-        let pages: Vec<String> = value
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|page| page.get("url").and_then(|url| url.as_str()))
-            .filter_map(|url| absolute(&base, url))
-            .collect();
-        if pages.is_empty() {
-            bail!("{}: empty page list at {url}", self.site.key);
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(pages)
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let url = if path.starts_with("http") {
+                path.clone()
+            } else {
+                format!("{}{}", self.site.base(), path)
+            };
+            let body = self.fetch_content(&url)?;
+            let start = body
+                .find("var pages = ")
+                .map(|index| index + "var pages = ".len())
+                .ok_or_else(|| anyhow!("{}: no 'var pages' blob at {url}", self.site.key))?;
+            let rest = &body[start..];
+            let end = rest.find("];").map(|index| index + 1).unwrap_or(rest.len());
+            let json = &rest[..end];
+            let value: serde_json::Value =
+                serde_json::from_str(json).with_context(|| format!("decoding page list at {url}"))?;
+            let base = self.site.base();
+            let pages: Vec<String> = value
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|page| page.get("url").and_then(|url| url.as_str()))
+                .filter_map(|url| absolute(&base, url))
+                .collect();
+            if pages.is_empty() {
+                bail!("{}: empty page list at {url}", self.site.key);
+            }
+            Ok(pages)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

@@ -47,6 +47,116 @@ const IMAGE_RETRY_DELAY: Duration = Duration::from_millis(350);
 /// One bounded retry for transient page-fetch failures (connection reset,
 /// timeout); definite HTTP 4xx answers are never retried.
 const TRANSIENT_RETRY_DELAY: Duration = Duration::from_millis(400);
+/// Per-instance result caches: listings/search results, chapter lists and
+/// page lists are bounded (FIFO) and expire after 90-120 s.
+const LISTING_CACHE_TTL: Duration = Duration::from_secs(90);
+const LISTING_CACHE_MAX: usize = 32;
+const CHAPTER_CACHE_TTL: Duration = Duration::from_secs(120);
+const CHAPTER_CACHE_MAX: usize = 32;
+const PAGE_CACHE_TTL: Duration = Duration::from_secs(120);
+const PAGE_CACHE_MAX: usize = 32;
+
+/// Bounded FIFO TTL cache for parsed results. Every entry expires after `ttl`
+/// and the cache never grows past `max` entries.
+struct TtlCache<T> {
+    entries: Mutex<Vec<(String, T, Instant)>>,
+    ttl: Duration,
+    max: usize,
+}
+
+impl<T: Clone> TtlCache<T> {
+    fn new(ttl: Duration, max: usize) -> Self {
+        Self {
+            entries: Mutex::new(Vec::new()),
+            ttl,
+            max,
+        }
+    }
+
+    fn get(&self, key: &str) -> Option<T> {
+        let entries = self.entries.lock().ok()?;
+        entries
+            .iter()
+            .find(|(cached_key, _, stored)| cached_key == key && stored.elapsed() < self.ttl)
+            .map(|(_, value, _)| value.clone())
+    }
+
+    fn insert(&self, key: &str, value: T) {
+        let Ok(mut entries) = self.entries.lock() else {
+            return;
+        };
+        entries
+            .retain(|(cached_key, _, stored)| cached_key != key && stored.elapsed() < self.ttl);
+        while entries.len() >= self.max {
+            entries.remove(0);
+        }
+        entries.push((key.to_string(), value, Instant::now()));
+    }
+}
+
+/// Cloneable listing snapshot (Tanoshi's `MangaInfo` is not `Clone`).
+#[derive(Clone)]
+struct CachedManga {
+    title: String,
+    path: String,
+    cover_url: String,
+}
+
+impl CachedManga {
+    fn from_info(manga: &MangaInfo) -> Self {
+        Self {
+            title: manga.title.clone(),
+            path: manga.path.clone(),
+            cover_url: manga.cover_url.clone(),
+        }
+    }
+
+    fn to_info(&self, source_id: i64) -> MangaInfo {
+        MangaInfo {
+            source_id,
+            title: self.title.clone(),
+            author: Vec::new(),
+            genre: Vec::new(),
+            status: None,
+            description: None,
+            path: self.path.clone(),
+            cover_url: self.cover_url.clone(),
+        }
+    }
+}
+
+/// Cloneable chapter snapshot (Tanoshi's `ChapterInfo` is not `Clone`).
+#[derive(Clone)]
+struct CachedChapter {
+    title: String,
+    path: String,
+    number: f64,
+    scanlator: Option<String>,
+    uploaded: i64,
+}
+
+impl CachedChapter {
+    fn from_info(chapter: &ChapterInfo) -> Self {
+        Self {
+            title: chapter.title.clone(),
+            path: chapter.path.clone(),
+            number: chapter.number,
+            scanlator: chapter.scanlator.clone(),
+            uploaded: chapter.uploaded,
+        }
+    }
+
+    fn to_info(&self, source_id: i64) -> ChapterInfo {
+        ChapterInfo {
+            source_id,
+            title: self.title.clone(),
+            path: self.path.clone(),
+            number: self.number,
+            scanlator: self.scanlator.clone(),
+            uploaded: self.uploaded,
+        }
+    }
+}
 
 /// One site/source configuration from the embedded `sites.json`.
 #[derive(Clone, Debug, Deserialize)]
@@ -265,6 +375,13 @@ pub struct GalleryAdults {
     /// Recent gallery-page bodies (`url`, `body`, fetched-at), bounded in size
     /// and age so detail + chapters do not re-request the same page.
     detail_cache: Mutex<Vec<(String, String, Instant)>>,
+    /// Parsed listing/search results, keyed by request URL (or `search:<page>:<query>`).
+    listings: TtlCache<Vec<CachedManga>>,
+    /// Parsed chapter lists keyed by gallery path.
+    chapters: TtlCache<Vec<CachedChapter>>,
+    /// Page lists keyed by chapter/gallery path (includes thumbnail-loader
+    /// expansions, so the POST expansion is not repeated either).
+    pages: TtlCache<Vec<String>>,
 }
 
 impl Default for GalleryAdults {
@@ -284,6 +401,9 @@ impl Default for GalleryAdults {
             site,
             client: build_rate_limited_ureq_agent(user_agent, None),
             detail_cache: Mutex::new(Vec::new()),
+            listings: TtlCache::new(LISTING_CACHE_TTL, LISTING_CACHE_MAX),
+            chapters: TtlCache::new(CHAPTER_CACHE_TTL, CHAPTER_CACHE_MAX),
+            pages: TtlCache::new(PAGE_CACHE_TTL, PAGE_CACHE_MAX),
         }
     }
 }
@@ -386,15 +506,33 @@ impl Extension for GalleryAdults {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
+        let page = page.max(1);
         let url = sites::popular_url(&self.site, page);
+        if let Some(cached) = self.listings.get(&url) {
+            log::debug!("{NAME}: popular page {page} (cache hit)");
+            return Ok(cached.iter().map(|manga| manga.to_info(self.site.id)).collect());
+        }
         let html = self.get_html(&url)?;
-        Ok(parse::listing(&self.site, &html))
+        let results = parse::listing(&self.site, &html);
+        if !results.is_empty() {
+            self.listings.insert(&url, results.iter().map(CachedManga::from_info).collect());
+        }
+        Ok(results)
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
+        let page = page.max(1);
         let url = sites::latest_url(&self.site, page);
+        if let Some(cached) = self.listings.get(&url) {
+            log::debug!("{NAME}: latest page {page} (cache hit)");
+            return Ok(cached.iter().map(|manga| manga.to_info(self.site.id)).collect());
+        }
         let html = self.get_html(&url)?;
-        Ok(parse::listing(&self.site, &html))
+        let results = parse::listing(&self.site, &html);
+        if !results.is_empty() {
+            self.listings.insert(&url, results.iter().map(CachedManga::from_info).collect());
+        }
+        Ok(results)
     }
 
     fn search_manga(
@@ -403,21 +541,35 @@ impl Extension for GalleryAdults {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
+        let page = page.max(1);
         let query = query.unwrap_or_default();
         let query = query.trim();
+        let cache_key = format!("search:{page}:{query}");
+        if let Some(cached) = self.listings.get(&cache_key) {
+            log::debug!("{NAME}: search {query:?} page {page} (cache hit)");
+            return Ok(cached.iter().map(|manga| manga.to_info(self.site.id)).collect());
+        }
         let url = sites::search_url(&self.site, page, query);
         let html = self.get_html(&url)?;
         let results = parse::search_listing(&self.site, &html);
-        if !results.is_empty() {
-            return Ok(results);
-        }
-        // A language-restricted search on an intermediate endpoint can return
-        // nothing when the site has no match in that language; retry without
-        // the language filter so the source still returns real results.
-        log::debug!("{NAME}: no match for {query:?} in {}, retrying unfiltered", self.site.lang);
-        let fallback = sites::search_url_multi(&self.site, page, query);
-        let html = self.get_html(&fallback)?;
-        Ok(parse::search_listing(&self.site, &html))
+        let results = if !results.is_empty() {
+            results
+        } else {
+            // A language-restricted search on an intermediate endpoint can
+            // return nothing when the site has no match in that language;
+            // retry without the language filter so the source still returns
+            // real results (skip the retry when it would be the same request).
+            let fallback = sites::search_url_multi(&self.site, page, query);
+            if fallback == url {
+                results
+            } else {
+                log::debug!("{NAME}: no match for {query:?} in {}, retrying unfiltered", self.site.lang);
+                let html = self.get_html(&fallback)?;
+                parse::search_listing(&self.site, &html)
+            }
+        };
+        self.listings.insert(&cache_key, results.iter().map(CachedManga::from_info).collect());
+        Ok(results)
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -426,21 +578,31 @@ impl Extension for GalleryAdults {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
+        if let Some(cached) = self.chapters.get(&path) {
+            log::debug!("{NAME}: chapters {path} (cache hit)");
+            return Ok(cached.iter().map(|chapter| chapter.to_info(self.site.id)).collect());
+        }
         let html = self.chapter_document(&path)?;
         let chapters = parse::chapter(&self.site, &path, &html);
         if chapters.is_empty() {
             return Err(anyhow!("{}: no chapters found at {path}", self.site.key));
         }
+        self.chapters.insert(&path, chapters.iter().map(CachedChapter::from_info).collect());
         Ok(chapters)
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
+        if let Some(cached) = self.pages.get(&path) {
+            log::debug!("{NAME}: pages {path} (cache hit)");
+            return Ok(cached);
+        }
         let get = |url: &str| self.get_html(url);
         let post = |url: &str, form: &[(&str, &str)]| self.post_form(url, form);
         let pages = sites::pages(&self.site, &path, &get, &post)?;
         if pages.is_empty() {
             return Err(anyhow!("{}: no pages found at {path}", self.site.key));
         }
+        self.pages.insert(&path, pages.clone());
         Ok(pages)
     }
 

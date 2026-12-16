@@ -164,6 +164,48 @@
       "displayName": "El Shonen Semanal",
       "description": "El Shonen Semanal (es) source, ported to Rust for the Tanoshi mobile server.",
       "ported": true
+    },
+    {
+      "name": "zealplane",
+      "displayName": "ZealPlane",
+      "description": "ZealPlane source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
+    },
+    {
+      "name": "fropi",
+      "displayName": "Fropi",
+      "description": "Fropi source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
+    },
+    {
+      "name": "yuriisland",
+      "displayName": "YuriIsland",
+      "description": "YuriIsland source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
+    },
+    {
+      "name": "thrivemoe",
+      "displayName": "Thrive.moe",
+      "description": "Thrive.moe source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
+    },
+    {
+      "name": "dede",
+      "displayName": "DeDe",
+      "description": "DeDe (vi) source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
+    },
+    {
+      "name": "fapmanga",
+      "displayName": "FapManga",
+      "description": "FapManga (vi) source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
+    },
+    {
+      "name": "huakacomic",
+      "displayName": "Huaka Comic",
+      "description": "Huaka Comic (zh) source, ported to Rust for the Tanoshi mobile server.",
+      "ported": true
     }
   ]
 }

@@ -30,6 +30,8 @@ use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, Sourc
 mod dto;
 use dto::*;
 
+mod cache;
+
 extension_utils::export_extension!(register, LoneSeal, NAME);
 
 const NAME: &str = "LoneSeal";
@@ -201,6 +203,7 @@ fn selected_site() -> Site {
 pub struct LoneSeal {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for LoneSeal {
@@ -210,6 +213,7 @@ impl Default for LoneSeal {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), Some(1.0)),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -498,29 +502,51 @@ impl Extension for LoneSeal {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.search(page, None)
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.search(page, None)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, _page: i64) -> Result<Vec<MangaInfo>> {
-        let url = format!(
-            "{}/comic/home-sections?sections=latest_comic_updates&updateLimit={LATEST_LIMIT}",
-            self.site.api()
-        );
-        let response: HomeSections = self.get_json(&url)?;
-        Ok(response
-            .latest_comic_updates
-            .into_iter()
-            .map(|update| MangaInfo {
-                source_id: self.site.id,
-                title: update.series_title.trim().to_string(),
-                author: Vec::new(),
-                genre: Vec::new(),
-                status: None,
-                description: None,
-                path: update.series_slug,
-                cover_url: update.poster_image_url.unwrap_or_default(),
-            })
-            .collect())
+        let __key = format!("latest:{}", _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let url = format!(
+                "{}/comic/home-sections?sections=latest_comic_updates&updateLimit={LATEST_LIMIT}",
+                self.site.api()
+            );
+            let response: HomeSections = self.get_json(&url)?;
+            Ok(response
+                .latest_comic_updates
+                .into_iter()
+                .map(|update| MangaInfo {
+                    source_id: self.site.id,
+                    title: update.series_title.trim().to_string(),
+                    author: Vec::new(),
+                    genre: Vec::new(),
+                    status: None,
+                    description: None,
+                    path: update.series_slug,
+                    cover_url: update.poster_image_url.unwrap_or_default(),
+                })
+                .collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -529,7 +555,18 @@ impl Extension for LoneSeal {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        self.search(page, query.as_deref())
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.search(page, query.as_deref())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -539,91 +576,113 @@ impl Extension for LoneSeal {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let slug = path.trim().trim_matches('/');
-        let slug = slug.rsplit('/').next().unwrap_or(slug);
-        let series = self.series(slug)?;
-        let include_titles = self.site.include_chapter_title;
-        let series_slug = series.slug.clone();
-        let units = series.units;
-        let any_unlocked = units.iter().any(|unit| !unit.is_locked);
-        let chapters: Vec<ChapterInfo> = units
-            .into_iter()
-            .filter(|unit| !any_unlocked || !unit.is_locked)
-            .map(|unit| {
-                let number = unit.number;
-                let mut title = format!("Chapter {}", format_number(number));
-                if include_titles
-                    && let Some(subtitle) =
-                        unit.title.as_deref().map(str::trim).filter(|subtitle| !subtitle.is_empty())
-                    && !is_bare_chapter_label(subtitle)
-                {
-                    title.push_str(" - ");
-                    title.push_str(subtitle);
-                }
-                ChapterInfo {
-                    source_id: self.site.id,
-                    title,
-                    path: format!("{series_slug}|{}", unit.slug),
-                    number,
-                    scanlator: None,
-                    uploaded: parse_millis(unit.created_at.as_deref()),
-                }
-            })
-            .collect();
-        if chapters.is_empty() {
-            bail!("{NAME}: no chapters for {slug}");
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(chapters)
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let slug = path.trim().trim_matches('/');
+            let slug = slug.rsplit('/').next().unwrap_or(slug);
+            let series = self.series(slug)?;
+            let include_titles = self.site.include_chapter_title;
+            let series_slug = series.slug.clone();
+            let units = series.units;
+            let any_unlocked = units.iter().any(|unit| !unit.is_locked);
+            let chapters: Vec<ChapterInfo> = units
+                .into_iter()
+                .filter(|unit| !any_unlocked || !unit.is_locked)
+                .map(|unit| {
+                    let number = unit.number;
+                    let mut title = format!("Chapter {}", format_number(number));
+                    if include_titles
+                        && let Some(subtitle) =
+                            unit.title.as_deref().map(str::trim).filter(|subtitle| !subtitle.is_empty())
+                        && !is_bare_chapter_label(subtitle)
+                    {
+                        title.push_str(" - ");
+                        title.push_str(subtitle);
+                    }
+                    ChapterInfo {
+                        source_id: self.site.id,
+                        title,
+                        path: format!("{series_slug}|{}", unit.slug),
+                        number,
+                        scanlator: None,
+                        uploaded: parse_millis(unit.created_at.as_deref()),
+                    }
+                })
+                .collect();
+            if chapters.is_empty() {
+                bail!("{NAME}: no chapters for {slug}");
+            }
+            Ok(chapters)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let (series_slug, chapter_slug) = match path.split_once('|') {
-            Some((series, chapter)) if !series.trim().is_empty() && !chapter.trim().is_empty() => {
-                (series.trim(), chapter.trim())
-            }
-            _ => bail!("{NAME}: unexpected chapter path {path:?} (refresh the chapter list)"),
-        };
-        let url = self.site.chapter_url(series_slug, chapter_slug);
-        let response: ChapterPagesResponse = self.get_json(&url)?;
-        let chapter = response.chapter;
-        if chapter.pages.is_empty() {
-            if chapter.login_required == Some(true) || chapter.password_required == Some(true) {
-                bail!("{NAME}: chapter requires login/password on the site");
-            }
-            if chapter.is_locked == Some(true) {
-                bail!("{NAME}: chapter is locked (premium)");
-            }
-            if chapter.rate_limited == Some(true) {
-                bail!("{NAME}: site is rate limiting, retry later");
-            }
-            bail!("{NAME}: chapter returned no pages");
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        if chapter.scrambled() && chapter.pages.iter().all(|page| page.scramble_data.is_none()) {
-            bail!("{NAME}: pages are scrambled without a key from the site");
-        }
-        Ok(chapter
-            .pages
-            .into_iter()
-            .filter_map(|page| {
-                if self.site.filter_ads {
-                    let filename = page
-                        .image_url
-                        .split(['?', '#'])
-                        .next()
-                        .unwrap_or(&page.image_url)
-                        .rsplit('/')
-                        .next()
-                        .unwrap_or_default();
-                    if looks_like_ad(filename) {
-                        return None;
-                    }
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let (series_slug, chapter_slug) = match path.split_once('|') {
+                Some((series, chapter)) if !series.trim().is_empty() && !chapter.trim().is_empty() => {
+                    (series.trim(), chapter.trim())
                 }
-                Some(match page.scramble_data {
-                    Some(key) if !key.trim().is_empty() => format!("{}#{}", page.image_url, key.trim()),
-                    _ => page.image_url,
+                _ => bail!("{NAME}: unexpected chapter path {path:?} (refresh the chapter list)"),
+            };
+            let url = self.site.chapter_url(series_slug, chapter_slug);
+            let response: ChapterPagesResponse = self.get_json(&url)?;
+            let chapter = response.chapter;
+            if chapter.pages.is_empty() {
+                if chapter.login_required == Some(true) || chapter.password_required == Some(true) {
+                    bail!("{NAME}: chapter requires login/password on the site");
+                }
+                if chapter.is_locked == Some(true) {
+                    bail!("{NAME}: chapter is locked (premium)");
+                }
+                if chapter.rate_limited == Some(true) {
+                    bail!("{NAME}: site is rate limiting, retry later");
+                }
+                bail!("{NAME}: chapter returned no pages");
+            }
+            if chapter.scrambled() && chapter.pages.iter().all(|page| page.scramble_data.is_none()) {
+                bail!("{NAME}: pages are scrambled without a key from the site");
+            }
+            Ok(chapter
+                .pages
+                .into_iter()
+                .filter_map(|page| {
+                    if self.site.filter_ads {
+                        let filename = page
+                            .image_url
+                            .split(['?', '#'])
+                            .next()
+                            .unwrap_or(&page.image_url)
+                            .rsplit('/')
+                            .next()
+                            .unwrap_or_default();
+                        if looks_like_ad(filename) {
+                            return None;
+                        }
+                    }
+                    Some(match page.scramble_data {
+                        Some(key) if !key.trim().is_empty() => format!("{}#{}", page.image_url, key.trim()),
+                        _ => page.image_url,
+                    })
                 })
-            })
-            .collect())
+                .collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

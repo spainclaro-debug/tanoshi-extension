@@ -455,6 +455,17 @@ pub fn info_value(rows: &[(String, Vec<String>)], label: &str) -> Option<String>
         .map(|(_, values)| values.join(", "))
 }
 
+/// Raw tag values for a metadata row, without joining/splitting on commas
+/// (a tag name may itself contain a comma; mirrors `getInfoList` upstream).
+pub fn info_values<'a>(
+    rows: &'a [(String, Vec<String>)],
+    label: &str,
+) -> Option<&'a Vec<String>> {
+    rows.iter()
+        .find(|(row_label, _)| row_label.eq_ignore_ascii_case(label))
+        .map(|(_, values)| values)
+}
+
 /// Detail page parsing shared by every site of the theme.
 pub fn detail(site: &Site, html: &Html, path: &str) -> MangaInfo {
     let title = text_first(html, "h1")
@@ -474,9 +485,7 @@ pub fn detail(site: &Site, html: &Html, path: &str) -> MangaInfo {
         first(html, cover_selector).and_then(|image| img_attr(&image, &site.url));
 
     let rows = metadata(site, html);
-    let genre = info_value(&rows, "Tags")
-        .map(|value| split_values(&value))
-        .unwrap_or_default();
+    let genre = info_values(&rows, "Tags").cloned().unwrap_or_default();
     let author = info_value(&rows, "Artists")
         .or_else(|| info_value(&rows, "Groups"))
         .map(|value| split_values(&value))

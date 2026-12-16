@@ -22,6 +22,8 @@ use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
 use scraper::{Html, Selector};
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
+
 extension_utils::export_extension!(register, SoloManga, NAME);
 
 const NAME: &str = "SoloManga";
@@ -203,6 +205,7 @@ fn selected_site() -> Site {
 pub struct SoloManga {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for SoloManga {
@@ -212,6 +215,7 @@ impl Default for SoloManga {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), Some(1.0)),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -403,13 +407,35 @@ impl Extension for SoloManga {
     }
 
     fn get_popular_manga(&self, _page: i64) -> Result<Vec<MangaInfo>> {
-        Ok(vec![single_manga(&self.site)])
+        let __key = format!("popular:{}", _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            Ok(vec![single_manga(&self.site)])
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, _page: i64) -> Result<Vec<MangaInfo>> {
-        // The theme has a single manga and upstream marks "latest" unsupported;
-        // return the same entry so the source works in every host surface.
-        Ok(vec![single_manga(&self.site)])
+        let __key = format!("latest:{}", _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            // The theme has a single manga and upstream marks "latest" unsupported;
+            // return the same entry so the source works in every host surface.
+            Ok(vec![single_manga(&self.site)])
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -418,15 +444,26 @@ impl Extension for SoloManga {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        let query = query.trim();
-        let manga = single_manga(&self.site);
-        let matches = query.is_empty()
-            || manga
-                .title
-                .to_lowercase()
-                .contains(&query.to_lowercase());
-        Ok(if matches { vec![manga] } else { Vec::new() })
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            let query = query.trim();
+            let manga = single_manga(&self.site);
+            let matches = query.is_empty()
+                || manga
+                    .title
+                    .to_lowercase()
+                    .contains(&query.to_lowercase());
+            Ok(if matches { vec![manga] } else { Vec::new() })
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, _path: String) -> Result<MangaInfo> {
@@ -435,71 +472,93 @@ impl Extension for SoloManga {
     }
 
     fn get_chapters(&self, _path: String) -> Result<Vec<ChapterInfo>> {
-        let document = self.homepage()?;
-        self.chapters(&document)
+        let __key = format!("chapters:{}", _path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let document = self.homepage()?;
+            self.chapters(&document)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let url = path.trim();
-        if url.is_empty() {
-            return Err(anyhow!("{NAME}: empty chapter path"));
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        let document = self.get_page(url)?;
-        let selector = Selector::parse(".entry-content img, .post-single-content img")
-            .expect("static selector");
-        let mut pages: Vec<String> = Vec::new();
-        for element in document.select(&selector) {
-            let candidate = element
-                .value()
-                .attr("data-src")
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(str::to_string)
-                .or_else(|| {
-                    element
-                        .value()
-                        .attr("data-lazy-src")
-                        .map(str::trim)
-                        .filter(|value| !value.is_empty())
-                        .map(str::to_string)
-                })
-                .or_else(|| {
-                    element
-                        .value()
-                        .attr("srcset")
-                        .map(|srcset| {
-                            srcset
-                                .split(',')
-                                .next()
-                                .unwrap_or_default()
-                                .trim()
-                                .split(' ')
-                                .next()
-                                .unwrap_or_default()
-                                .to_string()
-                        })
-                        .filter(|value| !value.is_empty())
-                })
-                .or_else(|| {
-                    element
-                        .value()
-                        .attr("src")
-                        .map(str::trim)
-                        .filter(|value| !value.is_empty())
-                        .map(str::to_string)
-                });
-            let Some(candidate) = candidate else { continue };
-            if !self.image_allowed(&candidate) {
-                continue;
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let url = path.trim();
+            if url.is_empty() {
+                return Err(anyhow!("{NAME}: empty chapter path"));
             }
-            if !pages.iter().any(|existing| existing == &candidate) {
-                pages.push(candidate);
+            let document = self.get_page(url)?;
+            let selector = Selector::parse(".entry-content img, .post-single-content img")
+                .expect("static selector");
+            let mut pages: Vec<String> = Vec::new();
+            for element in document.select(&selector) {
+                let candidate = element
+                    .value()
+                    .attr("data-src")
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+                    .or_else(|| {
+                        element
+                            .value()
+                            .attr("data-lazy-src")
+                            .map(str::trim)
+                            .filter(|value| !value.is_empty())
+                            .map(str::to_string)
+                    })
+                    .or_else(|| {
+                        element
+                            .value()
+                            .attr("srcset")
+                            .map(|srcset| {
+                                srcset
+                                    .split(',')
+                                    .next()
+                                    .unwrap_or_default()
+                                    .trim()
+                                    .split(' ')
+                                    .next()
+                                    .unwrap_or_default()
+                                    .to_string()
+                            })
+                            .filter(|value| !value.is_empty())
+                    })
+                    .or_else(|| {
+                        element
+                            .value()
+                            .attr("src")
+                            .map(str::trim)
+                            .filter(|value| !value.is_empty())
+                            .map(str::to_string)
+                    });
+                let Some(candidate) = candidate else { continue };
+                if !self.image_allowed(&candidate) {
+                    continue;
+                }
+                if !pages.iter().any(|existing| existing == &candidate) {
+                    pages.push(candidate);
+                }
             }
+            if pages.is_empty() {
+                return Err(anyhow!("{NAME}: no page images found at {url}"));
+            }
+            Ok(pages)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
         }
-        if pages.is_empty() {
-            return Err(anyhow!("{NAME}: no page images found at {url}"));
-        }
-        Ok(pages)
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

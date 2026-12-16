@@ -1,6 +1,6 @@
 [package]
 name = "qiscans"
-version = "0.6.3"
+version = "0.6.5"
 edition.workspace = true
 
 [lib]

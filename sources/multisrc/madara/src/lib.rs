@@ -42,6 +42,18 @@ const PAGE_SIZE: i64 = 50;
 /// same series page, and a reader may re-open a chapter. Small bounded cache.
 const PAGE_CACHE_TTL: Duration = Duration::from_secs(120);
 const PAGE_CACHE_MAX: usize = 32;
+/// Bounded TTL cache for search / popular / latest listing responses, keyed by
+/// (mode, page, query) so repeated searches and refreshes are instant.
+const LISTING_CACHE_TTL: Duration = Duration::from_secs(90);
+const LISTING_CACHE_MAX: usize = 32;
+/// Bounded TTL cache of parsed chapter lists per manga path.
+const CHAPTER_CACHE_TTL: Duration = Duration::from_secs(120);
+const CHAPTER_CACHE_MAX: usize = 32;
+/// Bounded TTL cache of chapter page lists per chapter path.
+const PAGES_CACHE_TTL: Duration = Duration::from_secs(120);
+const PAGES_CACHE_MAX: usize = 32;
+/// Pages fetched concurrently per batch when collecting a paginated chapter list.
+const PAGINATED_BATCH: i64 = 4;
 const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
 
 /// One site/source configuration from the embedded `sites.json`.
@@ -100,6 +112,10 @@ pub struct Site {
     /// theme markup behind a preference cookie, e.g. `mtp_view=classic`).
     #[serde(default)]
     pub cookies: Option<String>,
+    /// Madara ajax `template` form value; a few sites override the theme's
+    /// `madara-core/content/content-archive` (e.g. `wp-manga/content/content-archive`).
+    #[serde(default = "default_ajax_template")]
+    pub ajax_template: String,
 }
 
 fn default_string_en() -> String {
@@ -116,6 +132,9 @@ fn default_chapters() -> String {
 }
 fn default_ajax_param() -> String {
     "t".to_string()
+}
+fn default_ajax_template() -> String {
+    "madara-core/content/content-archive".to_string()
 }
 
 impl Site {
@@ -240,16 +259,38 @@ fn selected_site() -> Site {
     }
 }
 
-/// One cached HTML body, keyed by URL.
+/// One cached HTML body, keyed by URL (or listing cache key).
 struct CachedPage {
     fetched: Instant,
     body: String,
+}
+
+/// Cached chapter entry (`ChapterInfo` is not `Clone` in tanoshi-lib 0.38).
+struct CachedChapter {
+    title: String,
+    path: String,
+    number: f64,
+    scanlator: Option<String>,
+    uploaded: i64,
+}
+
+struct CachedChapters {
+    fetched: Instant,
+    chapters: Vec<CachedChapter>,
+}
+
+struct CachedPages {
+    fetched: Instant,
+    pages: Vec<String>,
 }
 
 pub struct Madara {
     site: Site,
     client: RateLimitedAgent,
     page_cache: Mutex<HashMap<String, CachedPage>>,
+    listing_cache: Mutex<HashMap<String, CachedPage>>,
+    chapters_cache: Mutex<HashMap<String, CachedChapters>>,
+    pages_cache: Mutex<HashMap<String, CachedPages>>,
 }
 
 impl Default for Madara {
@@ -260,7 +301,21 @@ impl Default for Madara {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
             page_cache: Mutex::new(HashMap::new()),
+            listing_cache: Mutex::new(HashMap::new()),
+            chapters_cache: Mutex::new(HashMap::new()),
+            pages_cache: Mutex::new(HashMap::new()),
         }
+    }
+}
+
+/// Remove the oldest entries until the map has room for one more.
+fn evict_oldest<V>(map: &mut HashMap<String, V>, max: usize, at: impl Fn(&V) -> Instant) {
+    while map.len() >= max {
+        let Some(oldest) = map.iter().min_by_key(|(_, value)| at(value)).map(|(key, _)| key.clone())
+        else {
+            break;
+        };
+        map.remove(&oldest);
     }
 }
 
@@ -293,14 +348,13 @@ impl Madara {
             .collect()
     }
 
-    fn get_page(&self, url: &str) -> Result<Html> {
+    fn get_text(&self, url: &str) -> Result<String> {
+        log::debug!("{NAME}: GET {url}");
         let headers = self.page_headers();
         let borrowed = Self::borrowed(&headers);
-        let body = self
-            .client
+        self.client
             .fetch_text_with_headers(url, &borrowed)
-            .with_context(|| format!("{}: requesting {url}", self.site.key))?;
-        Ok(Html::parse_document(&body))
+            .with_context(|| format!("{}: requesting {url}", self.site.key))
     }
 
     /// Detail/chapter page fetch with a bounded in-worker HTML cache.
@@ -344,14 +398,19 @@ impl Madara {
         Ok(Html::parse_document(&body))
     }
 
-    fn post(&self, url: &str, form: &[(&str, &str)]) -> Result<Html> {
+    fn post_text(&self, url: &str, form: &[(&str, &str)]) -> Result<String> {
+        log::debug!("{NAME}: POST {url}");
         let headers = self.xhr_headers();
         let borrowed = Self::borrowed(&headers);
         let (body, _cookies) = self
             .client
             .post_form_with_headers(url, form, &borrowed)
             .with_context(|| format!("{}: requesting {url}", self.site.key))?;
-        Ok(Html::parse_document(&body))
+        Ok(body)
+    }
+
+    fn post(&self, url: &str, form: &[(&str, &str)]) -> Result<Html> {
+        Ok(Html::parse_document(&self.post_text(url, form)?))
     }
 
     /// POST a form and parse the JSON `data.html` chapter list returned by the
@@ -379,26 +438,70 @@ impl Madara {
         Ok(Html::parse_document(html))
     }
 
-    /// One archive page: either the theme's admin-ajax endpoint or the HTML
-    /// archive used by `MadaraNoAjax` sites.
-    fn archive(&self, page: i64, mode: &str, query: &str) -> Result<Vec<MangaInfo>> {
-        if self.site.listing == "html" {
-            return self.archive_html(page, mode, query);
-        }
-        let items = self.archive_ajax(page, mode, query)?;
-        if items.is_empty() {
-            log::debug!("{NAME}: empty ajax archive for {}, retrying HTML", self.site.key);
-            return self.archive_html(page, mode, query);
-        }
-        Ok(items)
+    /// Cache key for a listing page: mode, page and normalized query.
+    fn listing_key(page: i64, mode: &str, query: &str) -> String {
+        format!("{mode}|{page}|{}", query.trim().to_lowercase())
     }
 
-    fn archive_ajax(&self, page: i64, mode: &str, query: &str) -> Result<Vec<MangaInfo>> {
+    /// One archive page: either the theme's admin-ajax endpoint or the HTML
+    /// archive used by `MadaraNoAjax` sites. Responses are cached for a short TTL
+    /// keyed by (mode, page, query), so repeated searches and refreshes are instant.
+    fn archive(&self, page: i64, mode: &str, query: &str) -> Result<Vec<MangaInfo>> {
         let page = page.max(1);
+        let key = Self::listing_key(page, mode, query);
+        if let Ok(cache) = self.listing_cache.lock() {
+            if let Some(entry) = cache.get(&key) {
+                if entry.fetched.elapsed() < LISTING_CACHE_TTL {
+                    log::debug!("{NAME}: listing cache hit {key}");
+                    let document = Html::parse_document(&entry.body);
+                    return Ok(parse::archive_items(&self.site, &document));
+                }
+            }
+        }
+
+        let body = if self.site.listing == "html" {
+            let body = self.archive_html_body(page, mode, query)?;
+            let document = Html::parse_document(&body);
+            if page == 1 && parse::archive_items(&self.site, &document).is_empty() {
+                log::debug!("{NAME}: empty HTML archive for {}, retrying ajax", self.site.key);
+                self.archive_ajax_body(page, mode, query)?
+            } else {
+                body
+            }
+        } else {
+            let body = self.archive_ajax_body(page, mode, query)?;
+            let document = Html::parse_document(&body);
+            if parse::archive_items(&self.site, &document).is_empty() {
+                log::debug!("{NAME}: empty ajax archive for {}, retrying HTML", self.site.key);
+                self.archive_html_body(page, mode, query)?
+            } else {
+                body
+            }
+        };
+
+        if let Ok(mut cache) = self.listing_cache.lock() {
+            cache.remove(&key);
+            evict_oldest(&mut cache, LISTING_CACHE_MAX, |entry| entry.fetched);
+            cache.insert(
+                key,
+                CachedPage {
+                    fetched: Instant::now(),
+                    body: body.clone(),
+                },
+            );
+        }
+        let document = Html::parse_document(&body);
+        Ok(parse::archive_items(&self.site, &document))
+    }
+
+    /// Raw body of one ajax archive page.
+    fn archive_ajax_body(&self, page: i64, mode: &str, query: &str) -> Result<String> {
+        let page = page.max(1);
+        let template = self.site.ajax_template.as_str();
         let mut form: Vec<(&str, String)> = vec![
             ("action", "madara_load_more".to_string()),
             ("page", (page - 1).to_string()),
-            ("template", "madara-core/content/content-archive".to_string()),
+            ("template", template.to_string()),
             ("vars[paged]", "1".to_string()),
             ("vars[template]", "archive".to_string()),
             ("vars[post_type]", "wp-manga".to_string()),
@@ -427,11 +530,11 @@ impl Madara {
             .map(|(key, value)| (*key, value.as_str()))
             .collect();
         let url = format!("{}/wp-admin/admin-ajax.php", self.site.base());
-        let document = self.post(&url, &borrowed)?;
-        Ok(parse::archive_items(&self.site, &document))
+        self.post_text(&url, &borrowed)
     }
 
-    fn archive_html(&self, page: i64, mode: &str, query: &str) -> Result<Vec<MangaInfo>> {
+    /// Raw body of one HTML archive page (MadaraNoAjax sites).
+    fn archive_html_body(&self, page: i64, mode: &str, query: &str) -> Result<String> {
         let base = self.site.base();
         let sub = &self.site.sub;
         let url = if mode == "search" && !query.is_empty() && page == 1 {
@@ -453,13 +556,18 @@ impl Madara {
                 format!("{base}/{sub}/{page_part}?m_orderby={order}")
             }
         };
-        let document = self.get_page(&url)?;
-        let items = parse::archive_items(&self.site, &document);
-        if items.is_empty() && page == 1 {
-            log::debug!("{NAME}: empty HTML archive for {}, retrying ajax", self.site.key);
-            return self.archive_ajax(page, mode, query);
-        }
-        Ok(items)
+        self.get_text(&url)
+    }
+
+    /// One page of a paginated chapter ajax list (`/ajax/chapters/?t=N`).
+    fn paginated_chapters_page(&self, base_url: &str, page: i64) -> Result<Vec<ChapterInfo>> {
+        let ajax = format!(
+            "{}/ajax/chapters/?{}={page}",
+            base_url.trim_end_matches('/'),
+            self.site.ajax_param
+        );
+        let fragment = self.post(&ajax, &[])?;
+        Ok(parse::chapters(&self.site, &fragment))
     }
 
     fn fetch_chapters(&self, slug: &str) -> Result<Vec<ChapterInfo>> {
@@ -498,28 +606,70 @@ impl Madara {
                 chapters = parse::chapters(&self.site, &fragment);
             }
             "ajax_paginated" => {
+                // Page 1 then page 2 are fetched alone: two requests are enough to
+                // detect the very common single-page lists (the old sequential loop
+                // always fetched page 2 as well, and page 3 to detect the end).
+                // Longer lists then fetch the remaining pages concurrently in
+                // batches, still merging in page order and stopping at the first
+                // page that adds nothing new (sites that ignore the page param).
+                let base_url = url.trim_end_matches('/');
                 let mut seen_paths: Vec<String> = Vec::new();
-                for page in 1..=50 {
-                    let ajax = format!(
-                        "{}/ajax/chapters/?{}={page}",
-                        url.trim_end_matches('/'),
-                        self.site.ajax_param
-                    );
-                    let fragment = self.post(&ajax, &[])?;
-                    let page_chapters = parse::chapters(&self.site, &fragment);
-                    let mut new_chapters = 0usize;
+                let merge = |page_chapters: Vec<ChapterInfo>,
+                                 seen_paths: &mut Vec<String>,
+                                 chapters: &mut Vec<ChapterInfo>|
+                 -> usize {
+                    let mut added = 0usize;
                     for chapter in page_chapters {
                         if seen_paths.contains(&chapter.path) {
                             continue;
                         }
                         seen_paths.push(chapter.path.clone());
                         chapters.push(chapter);
-                        new_chapters += 1;
+                        added += 1;
                     }
-                    // Sites that ignore the pagination parameter return the same
-                    // list forever; stop as soon as a page adds nothing new.
-                    if new_chapters == 0 {
-                        break;
+                    added
+                };
+
+                let page1 = self.paginated_chapters_page(base_url, 1)?;
+                let added = merge(page1, &mut seen_paths, &mut chapters);
+                if added > 0 {
+                    let page2 = self.paginated_chapters_page(base_url, 2)?;
+                    let added2 = merge(page2, &mut seen_paths, &mut chapters);
+                    if added2 > 0 {
+                        let mut next: i64 = 3;
+                        while next <= 50 {
+                            let pages: Vec<i64> =
+                                (next..(next + PAGINATED_BATCH).min(51)).collect();
+                            let results: Vec<Result<Vec<ChapterInfo>>> = std::thread::scope(|scope| {
+                                let handles: Vec<_> = pages
+                                    .iter()
+                                    .map(|page| {
+                                        let page = *page;
+                                        scope.spawn(move || self.paginated_chapters_page(base_url, page))
+                                    })
+                                    .collect();
+                                handles
+                                    .into_iter()
+                                    .map(|handle| {
+                                        handle.join().unwrap_or_else(|_| {
+                                            Err(anyhow!("{}: paginated chapter fetch panicked", self.site.key))
+                                        })
+                                    })
+                                    .collect()
+                            });
+                            let mut stop = false;
+                            for result in results {
+                                let page_chapters = result?;
+                                if merge(page_chapters, &mut seen_paths, &mut chapters) == 0 {
+                                    stop = true;
+                                    break;
+                                }
+                            }
+                            if stop {
+                                break;
+                            }
+                            next += PAGINATED_BATCH;
+                        }
                     }
                 }
             }
@@ -607,7 +757,50 @@ impl Extension for Madara {
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
         let slug = parse::slug(&path);
-        self.fetch_chapters(&slug)
+        let key = slug.clone();
+        if let Ok(cache) = self.chapters_cache.lock() {
+            if let Some(entry) = cache.get(&key) {
+                if entry.fetched.elapsed() < CHAPTER_CACHE_TTL {
+                    log::debug!("{NAME}: chapters cache hit for {slug}");
+                    return Ok(entry
+                        .chapters
+                        .iter()
+                        .map(|chapter| ChapterInfo {
+                            source_id: self.site.id,
+                            title: chapter.title.clone(),
+                            path: chapter.path.clone(),
+                            number: chapter.number,
+                            scanlator: chapter.scanlator.clone(),
+                            uploaded: chapter.uploaded,
+                        })
+                        .collect());
+                }
+            }
+        }
+        let chapters = self.fetch_chapters(&slug)?;
+        if !chapters.is_empty() {
+            if let Ok(mut cache) = self.chapters_cache.lock() {
+                cache.remove(&key);
+                evict_oldest(&mut cache, CHAPTER_CACHE_MAX, |entry| entry.fetched);
+                cache.insert(
+                    key,
+                    CachedChapters {
+                        fetched: Instant::now(),
+                        chapters: chapters
+                            .iter()
+                            .map(|chapter| CachedChapter {
+                                title: chapter.title.clone(),
+                                path: chapter.path.clone(),
+                                number: chapter.number,
+                                scanlator: chapter.scanlator.clone(),
+                                uploaded: chapter.uploaded,
+                            })
+                            .collect(),
+                    },
+                );
+            }
+        }
+        Ok(chapters)
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
@@ -616,8 +809,28 @@ impl Extension for Madara {
         } else {
             format!("{}/{}", self.site.base(), path.trim_start_matches('/'))
         };
+        if let Ok(cache) = self.pages_cache.lock() {
+            if let Some(entry) = cache.get(&url) {
+                if entry.fetched.elapsed() < PAGES_CACHE_TTL {
+                    log::debug!("{NAME}: pages cache hit for {url}");
+                    return Ok(entry.pages.clone());
+                }
+            }
+        }
         let document = self.get_cached_page(&url)?;
-        parse::chapter_pages(&self.site, &document)
+        let pages = parse::chapter_pages(&self.site, &document)?;
+        if let Ok(mut cache) = self.pages_cache.lock() {
+            cache.remove(&url);
+            evict_oldest(&mut cache, PAGES_CACHE_MAX, |entry| entry.fetched);
+            cache.insert(
+                url,
+                CachedPages {
+                    fetched: Instant::now(),
+                    pages: pages.clone(),
+                },
+            );
+        }
+        Ok(pages)
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {
@@ -628,7 +841,8 @@ impl Extension for Madara {
         };
         let mut last_error: Option<anyhow::Error> = None;
         let mut backoff = Duration::from_millis(250);
-        for attempt in 1..=4u32 {
+        let mut attempt = 1u32;
+        while attempt <= 4 {
             // The last attempt drops the Referer for CDNs that reject it.
             let fetch = if attempt == 4 {
                 self.client.fetch_image_with_headers(&url, None, &image_headers)
@@ -648,6 +862,16 @@ impl Extension for Madara {
                         // Bounded backoff: 250ms, 500ms, 1s.
                         std::thread::sleep(backoff);
                         backoff = (backoff * 2).min(Duration::from_secs(2));
+                        attempt += 1;
+                    } else if attempt < 4
+                        && (message.contains("http status: 403") || message.contains("http status: 401"))
+                    {
+                        // Hotlink protection: retry once without Referer instead of
+                        // spending the remaining attempts in the same way.
+                        attempt = 4;
+                    } else {
+                        // 404/410 (or another definitive client error): no fallback.
+                        break;
                     }
                 }
             }

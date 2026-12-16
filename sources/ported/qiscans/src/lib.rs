@@ -16,6 +16,7 @@ use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
 use serde::Deserialize;
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
 mod dto;
 use dto::*;
 
@@ -64,10 +65,22 @@ fn to_status(status: Option<&str>) -> Option<String> {
 
 impl QiScans {
     fn get_json<T: for<'de> Deserialize<'de>>(&self, url: &str) -> Result<T> {
-        log::debug!("{NAME}: GET {url}");
-        self.client
-            .fetch_json::<T>(url)
-            .with_context(|| format!("requesting {url}"))
+        let body = match cache::get(url) {
+            Some(body) => {
+                log::debug!("{NAME}: cache hit {url}");
+                body
+            }
+            None => {
+                log::debug!("{NAME}: GET {url}");
+                let body = self
+                    .client
+                    .fetch_text(url)
+                    .with_context(|| format!("requesting {url}"))?;
+                cache::put(url, &body);
+                body
+            }
+        };
+        serde_json::from_str(&body).with_context(|| format!("decoding JSON from {url}"))
     }
 
     /// Parse one page of the series listing, dropping novel entries as the

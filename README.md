@@ -76,52 +76,62 @@ with one catalog entry per site: all entries of a theme point at the same `.so`,
 plugin selects its site configuration from the installed file name at runtime. Installing
 one catalog entry still installs one extension (one Tanoshi source).
 
-The catalog currently contains **449 installable entries** against the
-Keiyoushi index of **2026-12-10**: 27 individual/upstream extensions (Asura Scans,
-Web Fandom, TopManga, El Shonen Semanal and the adult gallery ports) and **422 verified
-theme sources** (Madara 112, MangaThemesia 65, GalleryAdults 62, HentaiHand 38,
-ZeistManga 26, MangaCatalog 16, Mangaverse 14, Gigaviewer 12, YiiMadara 12, Yiimanga 12,
-Masonry 7, Foolslide 7, UzayManga 7, PizzaReader 5, Iken 5, Solomanga 5, Keyoapp 4,
-WPComics 4, Loneseal 4, Kemono 3, MCCMS 1, InitManga 1), of which **222 are NSFW/18+**
-sources. The catalog includes **NSFW / 18+ sources**; they are reported as NSFW by the
-server. Only sites that were verified end-to-end against the live site (listings,
-details, chapters, pages, image download) are listed.
+The catalog currently contains **454 installable entries** against the
+Keiyoushi index of **2026-12-17**: 34 individual/upstream extensions (Asura Scans,
+ZealPlane, Fropi, YuriIsland, Thrive.moe, DeDe, FapManga, Huaka Comic, Web Fandom,
+TopManga, El Shonen Semanal and the adult gallery ports) and **420 verified theme
+sources** (Madara 113, GalleryAdults 62, MangaThemesia 61, HentaiHand 38, ZeistManga 25,
+MangaCatalog 15, Mangaverse 14, Gigaviewer 13, YiiManga 12, YiiMadara 12, Foolslide 7,
+UzayManga 7, Masonry 6, ZinMangaArt 6, PizzaReader 5, Solomanga 5, Iken 4, Keyoapp 4,
+Loneseal 4, WPComics 3, Kemono 3, MCCMS 1), of which **223 are NSFW/18+** sources. The
+catalog includes **NSFW / 18+ sources**; they are reported as NSFW by the server. Every
+entry was verified end-to-end against the live site (listings, details, chapters, pages,
+image download) — except HentaiHand and Mitaku, which are currently behind a Cloudflare
+challenge from our network and kept at their last verified state (flagged below).
 
-### Upstream refresh notes (2026-12-04 → 2026-12-10)
+### Upstream refresh notes (2026-12-10 → 2026-12-17)
 
-- Every published source was re-run live against the new Keiyoushi tree; sites that died
-  or changed were dropped rather than shipped broken.
-- **New individual ports:** Web Fandom (ru, DRF API), TopManga (en, app API with
-  `X-App-Install` header), El Shonen Semanal (es, embedded catalogue JSON). **New theme
-  families:** Loneseal (4 sources, incl. live tile-descrambling for Dream Teams),
-  Iken (5) and Solomanga (5). UzayManga recovered from 1→7 verified sites after its CDN
-  migration, Yiimanga 10→12, Foolslide 6→7, WPComics 3→4, Kemono 2→3 (Pawchive added with
-  its own DTO shape), MangaCatalog 15→16 (readberserk.com is back), ZeistManga 24→26.
-- MangaRead/Mangasushi bumped to upstream v0.6.66 (build.gradle-only change), and the gallery
-  ports gained a 1-entry detail-page cache (detail→chapters→pages now 1 request
-  instead of 3), and Madara gained `AdminAjaxGetChapters` support plus per-site `Cookie`
-  headers for sites that gate markup behind a preference.
-- Some bundles shrank because sites are currently down: Madara 113→112 (upstream removed
-  5 sources; +8 recovered, −9 dead), MangaThemesia 70→65 (8 sites down, several on a
-  shared Cloudflare-522 outage; +3 recovered), InitManga 2→1 (page-image gate changed),
-  PizzaReader 6→5 (domains moved).
-- **MadaraDex stays removed** (reader needs a Cloudflare Turnstile + WebView challenge).
-- **HentaiHand** still answers a site-wide Cloudflare challenge from our network; its
-  last-known-good 38 entries are retained for re-verification when the challenge lifts.
-  **Manhuarm** remains blocked (both mirrors Cloudflare-challenged; complex reader).
-  ComicIViewer remains implemented but unpublished (all sites geo-block non-Japanese
-  networks).
+- Every published source was re-checked live against the new Keiyoushi tree.
+- **New individual ports (7):** ZealPlane (cached JSON projects API), Fropi (cursor-paged
+  API), YuriIsland (single `/api/library` catalogue), Thrive.moe (Next.js pages + search
+  API), DeDe (vi), FapManga (vi), Huaka Comic (zh, cursor-paged BFF API).
+  New theme: **ZinMangaArt** (6 verified sites; AJAX chapter list).
+- Skipped with live evidence: CloudInsect (pages composed with Android Canvas text
+  rendering), EchoManga (WebView/JS canvas reader), Seanime (local self-hosted server).
+- Refresh highlights: Madara 112→113 (228 sites; +6 recovered, −5 dead, 3 upstream
+  removed; `ajax_template` config, `data-mst-reader-src` images, `ajax_paginated` now
+  fetched in parallel batches), GalleryAdults 62, MangaThemesia 65→61 (sites down),
+  ZeistManga 25, MangaCatalog 15, Keyoapp 4, Gigaviewer 12→13, YiiManga 12, YiiMadara 12,
+  UzayManga 7, Loneseal 4, Iken 4, Solomanga 5, Foolslide 7, Kemono 3, WPComics 3,
+  PizzaReader 5, Masonry 6, MCCMS 1, Mangaverse 14. InitManga (0 verified) and a few dead
+  sites were dropped this round.
+- **MadaraDex stays removed** (Turnstile + WebView reader); **Manhuarm** remains blocked
+  (Cloudflare + complex reader); **ComicIViewer** remains geo-blocked (unpublished);
+  **HentaiHand** (38) is still Cloudflare-challenged — last-known-good kept; **Mitaku**
+  (1) returned Cloudflare 403 during verification — last-known-good kept, flagged.
 
-### Performance work (carried across refreshes)
+### Performance work (2026-12-17): faster search and loading
 
-- larger listing pages where the source supports it (Madara 25→50 cards, Atsumaru
-  40→100, QiScans 20→100, Everia.club/CosplayTele/Photos18 20→100), cutting requests
-  per page;
-- bounded per-worker caches for detail/series pages and API bootstrap data — roughly
-  half the series requests per manga open in the theme bundles, and 3→1 detail-page
-  requests in the gallery ports;
-- bounded, transient-only image retry with backoff, which also recovered several flaky
-  CDN sources.
+- **Search & listing TTL caches** (bounded per worker, 90 s, 32 entries) in every theme
+  bundle and individual port — repeated searches and popular/latest pages now return in
+  ~0–40 ms instead of 250–750 ms (e.g. MangaThemesia search 1760→104 ms for a cold-ish
+  second pass, 0 ms warm; GalleryAdults search 388→0 ms; Keyoapp search 1432→0.02 ms;
+  Mangapill search 256→10 ms).
+- **Chapter & page list caches** (120 s, 32 entries): reopening a chapter or its page
+  list no longer refetches (Madara pages 1.4 s→0 ms warm; ZeistManga pages 1020→0.05 ms;
+  Kemono chapters 2002→0.5 ms).
+- **Comick** now caches pagination cursors per worker: page 2+ costs one request instead
+  of re-walking from page 1 (latest page 2: 1310→527 ms cold, 701→4 ms warm; search
+  page 2: 1595→391 ms cold).
+- **MangaDex** feed pages are fetched 4-at-a-time in parallel (order-preserving):
+  763 chapters in ~896 ms cold, 19 ms warm.
+- **Madara** parallel `ajax_paginated` chapter pages, detail-page HTML cache, archive
+  page size 50, and immediate 4xx image failure (no pointless retries).
+- Kept previous wins: larger listing pages (Madara 50, Atsumaru/QiScans/galleries 100),
+  detail→chapters single request, and bounded transient image retries.
+
+Both the **Android catalog/plugins** and the **iOS (Yakushi) catalog/dylibs** were
+regenerated from the refreshed sources.
 
 **Install in batches.** Every installed extension starts its own worker process inside
 > the server. Installing hundreds of extensions at once can exhaust a phone's memory;

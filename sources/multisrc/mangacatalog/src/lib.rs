@@ -166,6 +166,14 @@ pub struct MangaCatalog {
     icon: &'static str,
     client: RateLimitedAgent,
     cache: BodyCache,
+    /// Search / popular / latest listings: 32 entries, 90 s.
+    listings: ResultCache,
+    /// Manga detail: 16 entries, 120 s.
+    details: ResultCache,
+    /// Chapter lists per manga path: 24 entries, 120 s.
+    chapters: ResultCache,
+    /// Page lists per chapter path: 24 entries, 120 s.
+    pages: ResultCache,
 }
 
 impl Default for MangaCatalog {
@@ -179,6 +187,10 @@ impl Default for MangaCatalog {
                 None,
             ),
             cache: BodyCache::new(),
+            listings: ResultCache::new(32, 90),
+            details: ResultCache::new(16, 120),
+            chapters: ResultCache::new(24, 120),
+            pages: ResultCache::new(24, 120),
         }
     }
 }
@@ -270,51 +282,99 @@ impl Extension for MangaCatalog {
         }
     }
 
-    fn get_popular_manga(&self, _page: i64) -> Result<Vec<MangaInfo>> {
+    fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
+        let key = format!("popular:{}", page.max(1));
+        if let Some(body) = self.listings.get(&key) {
+            if let Ok(list) = serde_json::from_str::<Vec<MangaInfo>>(&body) {
+                log::debug!("mangacatalog: listing cache hit {key}");
+                return Ok(list);
+            }
+        }
         let list = self.franchise_list();
         if list.is_empty() {
-            return Err(anyhow!("mangacatalog: {} has no franchise entries", self.site.key));
+            return Err(anyhow!(
+                "mangacatalog: {} has no franchise entries",
+                self.site.key
+            ));
         }
+        cache_store(&self.listings, &key, &list);
         Ok(list)
     }
 
-    fn get_latest_manga(&self, _page: i64) -> Result<Vec<MangaInfo>> {
+    fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
+        let key = format!("latest:{}", page.max(1));
+        if let Some(body) = self.listings.get(&key) {
+            if let Ok(list) = serde_json::from_str::<Vec<MangaInfo>>(&body) {
+                log::debug!("mangacatalog: listing cache hit {key}");
+                return Ok(list);
+            }
+        }
         // The Keiyoushi theme declares `supportsLatest = false`, but Tanoshi asks
         // every source for a latest list. Report the site's titles unchanged.
-        self.get_popular_manga(1)
+        let list = self.franchise_list();
+        if list.is_empty() {
+            return Err(anyhow!(
+                "mangacatalog: {} has no franchise entries",
+                self.site.key
+            ));
+        }
+        cache_store(&self.listings, &key, &list);
+        Ok(list)
     }
 
     fn search_manga(
         &self,
-        _page: i64,
+        page: i64,
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
         let query = query.unwrap_or_default();
-        let needle = query.trim().to_lowercase();
-        if needle.is_empty() {
-            return Ok(self.franchise_list());
+        let key = format!("search:{}:{}", page.max(1), query.trim());
+        if let Some(body) = self.listings.get(&key) {
+            if let Ok(list) = serde_json::from_str::<Vec<MangaInfo>>(&body) {
+                log::debug!("mangacatalog: search cache hit {key}");
+                return Ok(list);
+            }
         }
-        // Romaji titles are in the slugs, so match the slug form too.
-        let slug_needle = needle.replace(' ', "-");
-        let list: Vec<MangaInfo> = self
-            .site
-            .entries
-            .iter()
-            .filter(|entry| {
-                entry.name.to_lowercase().contains(&needle)
-                    || entry.path.to_lowercase().contains(&slug_needle)
-            })
-            .map(|entry| self.entry_manga(entry))
-            .collect();
+        let needle = query.trim().to_lowercase();
+        let list: Vec<MangaInfo> = if needle.is_empty() {
+            self.franchise_list()
+        } else {
+            // Romaji titles are in the slugs, so match the slug form too.
+            let slug_needle = needle.replace(' ', "-");
+            self.site
+                .entries
+                .iter()
+                .filter(|entry| {
+                    entry.name.to_lowercase().contains(&needle)
+                        || entry.path.to_lowercase().contains(&slug_needle)
+                })
+                .map(|entry| self.entry_manga(entry))
+                .collect()
+        };
+        cache_store(&self.listings, &key, &list);
         Ok(list)
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
-        self.detail(&path)
+        if let Some(body) = self.details.get(&path) {
+            if let Ok(manga) = serde_json::from_str::<MangaInfo>(&body) {
+                log::debug!("mangacatalog: detail cache hit {path}");
+                return Ok(manga);
+            }
+        }
+        let manga = self.detail(&path)?;
+        cache_store(&self.details, &path, &manga);
+        Ok(manga)
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
+        if let Some(body) = self.chapters.get(&path) {
+            if let Ok(chapters) = serde_json::from_str::<Vec<ChapterInfo>>(&body) {
+                log::debug!("mangacatalog: chapters cache hit {path}");
+                return Ok(chapters);
+            }
+        }
         let url = self.absolute(&path);
         let document = self.fetch_page(&url)?;
         let chapters = parse::chapters(&document, self.site);
@@ -324,10 +384,17 @@ impl Extension for MangaCatalog {
                 self.site.key
             ));
         }
+        cache_store(&self.chapters, &path, &chapters);
         Ok(chapters)
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
+        if let Some(body) = self.pages.get(&path) {
+            if let Ok(pages) = serde_json::from_str::<Vec<String>>(&body) {
+                log::debug!("mangacatalog: pages cache hit {path}");
+                return Ok(pages);
+            }
+        }
         let url = self.absolute(&path);
         let document = self.fetch_page(&url)?;
         let pages = parse::chapter_pages(&document, self.site);
@@ -337,6 +404,7 @@ impl Extension for MangaCatalog {
                 self.site.key
             ));
         }
+        cache_store(&self.pages, &path, &pages);
         Ok(pages)
     }
 
@@ -420,4 +488,57 @@ fn should_retry_image(error: &anyhow::Error) -> bool {
     let permanent = chain.contains("http status: 4") && !chain.contains("http status: 429");
     let timed_out = chain.contains("timeout") || chain.contains("timed out");
     !permanent && !timed_out
+}
+
+
+/// Bounded TTL cache for serialized result lists (search, listings, detail,
+/// chapters, pages). Keyed by request signature, LRU refresh on hit, expired
+/// entries are dropped lazily. A cache miss or decode failure falls back to the
+/// network path, so stale/foreign data can never be served.
+struct ResultCache {
+    entries: Mutex<Vec<(String, String, Instant)>>,
+    capacity: usize,
+    ttl: Duration,
+}
+
+impl ResultCache {
+    fn new(capacity: usize, ttl_secs: u64) -> Self {
+        Self {
+            entries: Mutex::new(Vec::new()),
+            capacity,
+            ttl: Duration::from_secs(ttl_secs),
+        }
+    }
+
+    fn get(&self, key: &str) -> Option<String> {
+        let now = Instant::now();
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let position = entries
+            .iter()
+            .position(|(cached, _, at)| cached == key && now.duration_since(*at) < self.ttl)?;
+        let entry = entries.remove(position);
+        let body = entry.1.clone();
+        entries.insert(0, entry);
+        Some(body)
+    }
+
+    fn put(&self, key: &str, value: String) {
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        entries.retain(|(cached, _, _)| cached != key);
+        entries.insert(0, (key.to_string(), value, Instant::now()));
+        entries.truncate(self.capacity);
+    }
+}
+
+/// Serialize a result for the cache; serialization failures simply skip caching.
+fn cache_store<T: serde::Serialize>(cache: &ResultCache, key: &str, value: &T) {
+    if let Ok(json) = serde_json::to_string(value) {
+        cache.put(key, json);
+    }
 }

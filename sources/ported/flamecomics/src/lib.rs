@@ -27,6 +27,7 @@ use scraper::{Html, Selector};
 use serde::de::DeserializeOwned;
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
 mod dto;
 use dto::*;
 
@@ -227,8 +228,14 @@ impl FlameComics {
     fn fetch_page<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
         let build_id = self.build_id()?;
         let url = data_url(&build_id, path);
+        if let Some(body) = cache::get(&url) {
+            log::debug!("{NAME}: cache hit {url}");
+            let data: NextData<T> =
+                serde_json::from_str(&body).with_context(|| format!("decoding {url}"))?;
+            return Ok(data.page_props);
+        }
         log::debug!("{NAME}: GET {url}");
-        let first_error = match self.client.fetch_json::<NextData<T>>(&url) {
+        let first_error = match self.fetch_json_body::<NextData<T>>(&url) {
             Ok(data) => return Ok(data.page_props),
             Err(error) => error.context(format!("requesting {url}")),
         };
@@ -243,10 +250,19 @@ impl FlameComics {
 
         let url = data_url(&refreshed, path);
         log::debug!("{NAME}: retrying GET {url}");
-        self.client
-            .fetch_json::<NextData<T>>(&url)
+        self.fetch_json_body::<NextData<T>>(&url)
             .map(|data| data.page_props)
             .with_context(|| format!("requesting {url}"))
+    }
+
+    /// JSON GET whose response body is kept in the TTL cache.
+    fn fetch_json_body<T: DeserializeOwned>(&self, url: &str) -> Result<T> {
+        let body = self
+            .client
+            .fetch_text(url)
+            .with_context(|| format!("requesting {url}"))?;
+        cache::put(url, &body);
+        serde_json::from_str(&body).with_context(|| format!("decoding {url}"))
     }
 
     fn browse_series(&self) -> Result<Vec<Series>> {

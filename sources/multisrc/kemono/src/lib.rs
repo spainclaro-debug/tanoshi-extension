@@ -41,6 +41,8 @@ mod parse;
 
 use dto::{Creator, PostWrapped, Profile};
 
+mod cache;
+
 extension_utils::export_extension!(register, Kemono, NAME);
 
 const NAME: &str = "Kemono";
@@ -213,6 +215,7 @@ pub struct Kemono {
     client: RateLimitedAgent,
     /// Cached `/api/v1/creators` index: fetched once, reused for a short TTL.
     creators: Mutex<Option<(Instant, Arc<Vec<Creator>>)>>,
+    cache: cache::PerfCache,
 }
 
 impl Default for Kemono {
@@ -222,6 +225,7 @@ impl Default for Kemono {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), Some(1.0)),
+            cache: cache::PerfCache::new(),
             creators: Mutex::new(None),
         }
     }
@@ -392,11 +396,33 @@ impl Extension for Kemono {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.creator_listing(page, "popular", "")
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.creator_listing(page, "popular", "")
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.creator_listing(page, "latest", "")
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.creator_listing(page, "latest", "")
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -405,8 +431,19 @@ impl Extension for Kemono {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        self.creator_listing(page, "search", query.trim())
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            self.creator_listing(page, "search", query.trim())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -443,61 +480,83 @@ impl Extension for Kemono {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let (service, user) = parse::creator_parts(&path)?;
-        let posts = self.creator_posts(&service, &user)?;
-        let mut chapters: Vec<ChapterInfo> = Vec::new();
-        for post in &posts {
-            if post.image_paths().is_empty() {
-                continue;
-            }
-            let service = if post.service.is_empty() {
-                service.as_str()
-            } else {
-                post.service.as_str()
-            };
-            let user = if post.user.is_empty() {
-                user.as_str()
-            } else {
-                post.user.as_str()
-            };
-            chapters.push(ChapterInfo {
-                source_id: self.site.id,
-                title: post.display_title(),
-                path: parse::post_path(service, user, &post.id),
-                // The theme reports unknown numbering for every post.
-                number: -2.0,
-                scanlator: None,
-                uploaded: post.epoch_millis(),
-            });
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(chapters)
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let (service, user) = parse::creator_parts(&path)?;
+            let posts = self.creator_posts(&service, &user)?;
+            let mut chapters: Vec<ChapterInfo> = Vec::new();
+            for post in &posts {
+                if post.image_paths().is_empty() {
+                    continue;
+                }
+                let service = if post.service.is_empty() {
+                    service.as_str()
+                } else {
+                    post.service.as_str()
+                };
+                let user = if post.user.is_empty() {
+                    user.as_str()
+                } else {
+                    post.user.as_str()
+                };
+                chapters.push(ChapterInfo {
+                    source_id: self.site.id,
+                    title: post.display_title(),
+                    path: parse::post_path(service, user, &post.id),
+                    // The theme reports unknown numbering for every post.
+                    number: -2.0,
+                    scanlator: None,
+                    uploaded: post.epoch_millis(),
+                });
+            }
+            Ok(chapters)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let url = parse::api_path(&self.site, &path);
-        let body = self
-            .get_body(&url)
-            .with_context(|| format!("{}: fetching post {path}", self.site.key))?;
-        let image_paths = if self.site.flat_post_detail {
-            let post: dto::Post = serde_json::from_str(&body)
-                .with_context(|| format!("{}: decoding flat post {path}", self.site.key))?;
-            post.image_paths()
-        } else {
-            let wrapped: PostWrapped = serde_json::from_str(&body)
-                .with_context(|| format!("{}: decoding post {path}", self.site.key))?;
-            wrapped.post.image_paths()
-        };
-        let pages: Vec<String> = image_paths
-            .iter()
-            .map(|path| parse::thumbnail_url(&self.site, path))
-            .collect();
-        if pages.is_empty() {
-            return Err(anyhow!(
-                "{}: post {path} has no image attachments",
-                self.site.key
-            ));
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(pages)
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let url = parse::api_path(&self.site, &path);
+            let body = self
+                .get_body(&url)
+                .with_context(|| format!("{}: fetching post {path}", self.site.key))?;
+            let image_paths = if self.site.flat_post_detail {
+                let post: dto::Post = serde_json::from_str(&body)
+                    .with_context(|| format!("{}: decoding flat post {path}", self.site.key))?;
+                post.image_paths()
+            } else {
+                let wrapped: PostWrapped = serde_json::from_str(&body)
+                    .with_context(|| format!("{}: decoding post {path}", self.site.key))?;
+                wrapped.post.image_paths()
+            };
+            let pages: Vec<String> = image_paths
+                .iter()
+                .map(|path| parse::thumbnail_url(&self.site, path))
+                .collect();
+            if pages.is_empty() {
+                return Err(anyhow!(
+                    "{}: post {path} has no image attachments",
+                    self.site.key
+                ));
+            }
+            Ok(pages)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

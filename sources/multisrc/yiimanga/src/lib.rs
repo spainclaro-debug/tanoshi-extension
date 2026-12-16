@@ -24,6 +24,8 @@ use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, Sourc
 
 mod parse;
 
+mod cache;
+
 extension_utils::export_extension!(register, Yiimanga, NAME);
 
 const NAME: &str = "Yiimanga";
@@ -170,6 +172,7 @@ fn selected_site() -> Site {
 pub struct Yiimanga {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for Yiimanga {
@@ -179,6 +182,7 @@ impl Default for Yiimanga {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -231,26 +235,48 @@ impl Extension for Yiimanga {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        if self.site.popular_mode == "homepage_items" {
-            let document = self.get_page(&format!("{}/", self.site.base()))?;
-            return Ok(parse::homepage_items(&self.site, &document));
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        match &self.site.popular_path {
-            Some(path) => {
-                let url = format!(
-                    "{}/{}/page/{}/?order=views",
-                    self.site.base(),
-                    path.trim_matches('/'),
-                    page.max(1)
-                );
-                Ok(self.listing_or_empty(&url))
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            if self.site.popular_mode == "homepage_items" {
+                let document = self.get_page(&format!("{}/", self.site.base()))?;
+                return Ok(parse::homepage_items(&self.site, &document));
             }
-            None => self.latest_page(page),
+            match &self.site.popular_path {
+                Some(path) => {
+                    let url = format!(
+                        "{}/{}/page/{}/?order=views",
+                        self.site.base(),
+                        path.trim_matches('/'),
+                        page.max(1)
+                    );
+                    Ok(self.listing_or_empty(&url))
+                }
+                None => self.latest_page(page),
+            }
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
         }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.latest_page(page)
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.latest_page(page)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -259,19 +285,30 @@ impl Extension for Yiimanga {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        let query = query.trim();
-        if query.is_empty() {
-            return self.latest_page(page);
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        let url = format!(
-            "{}/search/?{}={}&page={}",
-            self.site.base(),
-            urlencoding::encode(&self.site.search_param),
-            urlencoding::encode(query),
-            page.max(1)
-        );
-        Ok(self.listing_or_empty(&url))
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            let query = query.trim();
+            if query.is_empty() {
+                return self.latest_page(page);
+            }
+            let url = format!(
+                "{}/search/?{}={}&page={}",
+                self.site.base(),
+                urlencoding::encode(&self.site.search_param),
+                urlencoding::encode(query),
+                page.max(1)
+            );
+            Ok(self.listing_or_empty(&url))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -286,28 +323,50 @@ impl Extension for Yiimanga {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let url = parse::absolute(&self.site.base(), &path);
-        let url = if url.ends_with('/') {
-            url
-        } else {
-            format!("{url}/")
-        };
-        let document = self.get_page(&url)?;
-        let chapters = parse::chapters(&self.site, &document);
-        if chapters.is_empty() {
-            return Err(anyhow!("{}: no chapters found at {url}", self.site.key));
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(chapters)
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let url = parse::absolute(&self.site.base(), &path);
+            let url = if url.ends_with('/') {
+                url
+            } else {
+                format!("{url}/")
+            };
+            let document = self.get_page(&url)?;
+            let chapters = parse::chapters(&self.site, &document);
+            if chapters.is_empty() {
+                return Err(anyhow!("{}: no chapters found at {url}", self.site.key));
+            }
+            Ok(chapters)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let url = parse::absolute(&self.site.base(), &path);
-        let document = self.get_page(&url)?;
-        let pages = parse::pages(&document);
-        if pages.is_empty() {
-            return Err(anyhow!("{}: no page images found at {url}", self.site.key));
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(pages)
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let url = parse::absolute(&self.site.base(), &path);
+            let document = self.get_page(&url)?;
+            let pages = parse::pages(&document);
+            if pages.is_empty() {
+                return Err(anyhow!("{}: no page images found at {url}", self.site.key));
+            }
+            Ok(pages)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

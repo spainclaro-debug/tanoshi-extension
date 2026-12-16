@@ -26,6 +26,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
+
 extension_utils::export_extension!(register, UzayManga, NAME);
 
 const NAME: &str = "UzayManga";
@@ -355,6 +357,7 @@ impl UzayManga {
 pub struct UzayManga {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for UzayManga {
@@ -364,6 +367,7 @@ impl Default for UzayManga {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), Some(3.0)),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -387,25 +391,47 @@ impl Extension for UzayManga {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.listing("manga", page, "popular", None)
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.listing("manga", page, "popular", None)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        let params = [
-            ("page", page.max(1).to_string()),
-            ("x-sveltekit-invalidated", "001".to_string()),
-        ];
-        let devalue = self.fetch_devalue(&Self::append_query("/__data.json", &params))?;
-        let root = devalue
-            .root()
-            .ok_or_else(|| anyhow!("{}: missing root data", self.site.key))?;
-        let last_episodes = devalue
-            .resolve_object(root, "lastEpisodes")
-            .ok_or_else(|| anyhow!("{}: missing lastEpisodes", self.site.key))?;
-        let series = devalue
-            .resolve_array(last_episodes, "data")
-            .ok_or_else(|| anyhow!("{}: missing lastEpisodes.data", self.site.key))?;
-        Ok(self.to_manga_list(&devalue, series))
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let params = [
+                ("page", page.max(1).to_string()),
+                ("x-sveltekit-invalidated", "001".to_string()),
+            ];
+            let devalue = self.fetch_devalue(&Self::append_query("/__data.json", &params))?;
+            let root = devalue
+                .root()
+                .ok_or_else(|| anyhow!("{}: missing root data", self.site.key))?;
+            let last_episodes = devalue
+                .resolve_object(root, "lastEpisodes")
+                .ok_or_else(|| anyhow!("{}: missing lastEpisodes", self.site.key))?;
+            let series = devalue
+                .resolve_array(last_episodes, "data")
+                .ok_or_else(|| anyhow!("{}: missing lastEpisodes.data", self.site.key))?;
+            Ok(self.to_manga_list(&devalue, series))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -414,12 +440,23 @@ impl Extension for UzayManga {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        let query = query.trim();
-        if query.is_empty() {
-            return self.get_popular_manga(page);
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        self.listing("manga", page, "new", Some(query))
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            let query = query.trim();
+            if query.is_empty() {
+                return self.get_popular_manga(page);
+            }
+            self.listing("manga", page, "new", Some(query))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -458,89 +495,111 @@ impl Extension for UzayManga {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let slug = Self::slug_from_path(&path);
-        if slug.is_empty() {
-            bail!("{NAME}: empty manga path");
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        let devalue = self.fetch_devalue(&Self::manga_path(&slug))?;
-        let root = devalue
-            .root()
-            .ok_or_else(|| anyhow!("{}: missing root data", self.site.key))?;
-        let series = devalue
-            .resolve_object(root, "series")
-            .ok_or_else(|| anyhow!("{}: manga {slug} not found", self.site.key))?;
-        let series_slug = devalue
-            .resolve_string(series, "slug")
-            .unwrap_or_else(|| slug.clone());
-        let episodes = devalue
-            .resolve_array(series, "SeriesEpisode")
-            .ok_or_else(|| anyhow!("{}: manga {slug} has no episode list", self.site.key))?;
-        let mut chapters = Vec::new();
-        for value in episodes {
-            let Some(index) = value.as_i64() else {
-                continue;
-            };
-            let Some(episode) = devalue.object(index) else {
-                continue;
-            };
-            let order = devalue.resolve_string(episode, "order");
-            let name = devalue.resolve_string(episode, "name");
-            let Some(episode_slug) = devalue.resolve_string(episode, "slug") else {
-                continue;
-            };
-            let title = match (order.as_deref(), name.as_deref()) {
-                (Some(order), Some(name)) if name != order => format!("Bölüm {order} - {name}"),
-                (Some(order), _) => format!("Bölüm {order}"),
-                (None, Some(name)) => name.to_string(),
-                (None, None) => "Bölüm".to_string(),
-            };
-            let number = order
-                .as_deref()
-                .and_then(|order| order.trim_end_matches(".0").parse::<f64>().ok())
-                .unwrap_or(0.0);
-            chapters.push(ChapterInfo {
-                source_id: self.site.id,
-                title,
-                path: format!("/manga/{series_slug}/{episode_slug}"),
-                number,
-                scanlator: None,
-                uploaded: devalue.resolve_date(episode, "createdDate"),
-            });
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let slug = Self::slug_from_path(&path);
+            if slug.is_empty() {
+                bail!("{NAME}: empty manga path");
+            }
+            let devalue = self.fetch_devalue(&Self::manga_path(&slug))?;
+            let root = devalue
+                .root()
+                .ok_or_else(|| anyhow!("{}: missing root data", self.site.key))?;
+            let series = devalue
+                .resolve_object(root, "series")
+                .ok_or_else(|| anyhow!("{}: manga {slug} not found", self.site.key))?;
+            let series_slug = devalue
+                .resolve_string(series, "slug")
+                .unwrap_or_else(|| slug.clone());
+            let episodes = devalue
+                .resolve_array(series, "SeriesEpisode")
+                .ok_or_else(|| anyhow!("{}: manga {slug} has no episode list", self.site.key))?;
+            let mut chapters = Vec::new();
+            for value in episodes {
+                let Some(index) = value.as_i64() else {
+                    continue;
+                };
+                let Some(episode) = devalue.object(index) else {
+                    continue;
+                };
+                let order = devalue.resolve_string(episode, "order");
+                let name = devalue.resolve_string(episode, "name");
+                let Some(episode_slug) = devalue.resolve_string(episode, "slug") else {
+                    continue;
+                };
+                let title = match (order.as_deref(), name.as_deref()) {
+                    (Some(order), Some(name)) if name != order => format!("Bölüm {order} - {name}"),
+                    (Some(order), _) => format!("Bölüm {order}"),
+                    (None, Some(name)) => name.to_string(),
+                    (None, None) => "Bölüm".to_string(),
+                };
+                let number = order
+                    .as_deref()
+                    .and_then(|order| order.trim_end_matches(".0").parse::<f64>().ok())
+                    .unwrap_or(0.0);
+                chapters.push(ChapterInfo {
+                    source_id: self.site.id,
+                    title,
+                    path: format!("/manga/{series_slug}/{episode_slug}"),
+                    number,
+                    scanlator: None,
+                    uploaded: devalue.resolve_date(episode, "createdDate"),
+                });
+            }
+            if chapters.is_empty() {
+                bail!("{NAME}: no chapters for {slug}");
+            }
+            Ok(chapters)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
         }
-        if chapters.is_empty() {
-            bail!("{NAME}: no chapters for {slug}");
-        }
-        Ok(chapters)
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let path = path.trim().trim_start_matches('/');
-        let path = path.split(['?', '#']).next().unwrap_or(path);
-        let devalue = self.fetch_devalue(&format!(
-            "/{path}/__data.json?x-sveltekit-invalidated=001"
-        ))?;
-        let root = devalue
-            .root()
-            .ok_or_else(|| anyhow!("{}: missing root data", self.site.key))?;
-        let episode = devalue
-            .resolve_object(root, "episode")
-            .ok_or_else(|| anyhow!("{}: chapter {path} not found", self.site.key))?;
-        let images = devalue
-            .resolve_array(episode, "images")
-            .ok_or_else(|| anyhow!("{}: chapter {path} has no images", self.site.key))?;
-        let pages: Vec<String> = images
-            .iter()
-            .filter_map(|value| {
-                let index = value.as_i64()?;
-                devalue.string_at(index)
-            })
-            .filter(|page| !page.is_empty())
-            .map(|page| self.site.image_url(&page))
-            .collect();
-        if pages.is_empty() {
-            bail!("{NAME}: empty page list for {path}");
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(pages)
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let path = path.trim().trim_start_matches('/');
+            let path = path.split(['?', '#']).next().unwrap_or(path);
+            let devalue = self.fetch_devalue(&format!(
+                "/{path}/__data.json?x-sveltekit-invalidated=001"
+            ))?;
+            let root = devalue
+                .root()
+                .ok_or_else(|| anyhow!("{}: missing root data", self.site.key))?;
+            let episode = devalue
+                .resolve_object(root, "episode")
+                .ok_or_else(|| anyhow!("{}: chapter {path} not found", self.site.key))?;
+            let images = devalue
+                .resolve_array(episode, "images")
+                .ok_or_else(|| anyhow!("{}: chapter {path} has no images", self.site.key))?;
+            let pages: Vec<String> = images
+                .iter()
+                .filter_map(|value| {
+                    let index = value.as_i64()?;
+                    devalue.string_at(index)
+                })
+                .filter(|page| !page.is_empty())
+                .map(|page| self.site.image_url(&page))
+                .collect();
+            if pages.is_empty() {
+                bail!("{NAME}: empty page list for {path}");
+            }
+            Ok(pages)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

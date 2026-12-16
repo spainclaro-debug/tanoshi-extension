@@ -680,34 +680,6 @@
     ]
   },
   {
-    "key": "mangacatalog-readsololevelingmangamanhwaonline",
-    "name": "Read Solo Leveling Manga Manhwa Online",
-    "url": "https://ww4.readsololeveling.org",
-    "id": 1374366734159205648,
-    "lang": "en",
-    "nsfw": false,
-    "icon": "https://icons.duckduckgo.com/ip3/ww4.readsololeveling.org.ico",
-    "variant": "default",
-    "entries": [
-      {
-        "name": "Solo Leveling Manhwa",
-        "path": "/manga/solo-leveling/"
-      },
-      {
-        "name": "Solo Leveling Light Novel",
-        "path": "/manga/solo-leveling-light-novel/"
-      },
-      {
-        "name": "Solo Leveling : Ragnarok",
-        "path": "/manga/solo-leveling-ragnarok/"
-      },
-      {
-        "name": "SL: Ragnarok Novel",
-        "path": "/manga/solo-leveling-ragnarok-novel/"
-      }
-    ]
-  },
-  {
     "key": "mangacatalog-readtokyoghoulretokyoghoulmangaonline",
     "name": "Read Tokyo Ghoul Re & Tokyo Ghoul Manga Online",
     "url": "https://ww12.tokyoghoulre.com",

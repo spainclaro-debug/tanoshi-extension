@@ -26,6 +26,8 @@ use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
 use serde::Deserialize;
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
+
 extension_utils::export_extension!(register, Iken, NAME);
 
 const NAME: &str = "Iken";
@@ -498,6 +500,7 @@ fn chapter_id(path: &str) -> Result<i64> {
 pub struct Iken {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for Iken {
@@ -507,6 +510,7 @@ impl Default for Iken {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), Some(1.0)),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -566,11 +570,33 @@ impl Extension for Iken {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.query(page, "", POPULAR_SORT)
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.query(page, "", POPULAR_SORT)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.query(page, "", LATEST_SORT)
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.query(page, "", LATEST_SORT)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -579,13 +605,24 @@ impl Extension for Iken {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        let sort = if query.trim().is_empty() {
-            LATEST_SORT
-        } else {
-            POPULAR_SORT
-        };
-        self.query(page, &query, sort)
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            let sort = if query.trim().is_empty() {
+                LATEST_SORT
+            } else {
+                POPULAR_SORT
+            };
+            self.query(page, &query, sort)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -595,62 +632,84 @@ impl Extension for Iken {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let (slug, id) = slug_and_id(&path);
-        let post_id = match id {
-            Some(id) => id,
-            None => self.fetch_post(&slug)?.post.id,
-        };
-        let chapters = self.fetch_chapters(post_id)?;
-        let now = chrono::Utc::now().timestamp_millis();
-        let any_unlocked = chapters.iter().any(|chapter| !chapter.is_locked(now));
-        Ok(chapters
-            .into_iter()
-            .filter(|chapter| !any_unlocked || !chapter.is_locked(now))
-            .map(|chapter| chapter.into_chapter(self.site.id))
-            .collect())
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let (slug, id) = slug_and_id(&path);
+            let post_id = match id {
+                Some(id) => id,
+                None => self.fetch_post(&slug)?.post.id,
+            };
+            let chapters = self.fetch_chapters(post_id)?;
+            let now = chrono::Utc::now().timestamp_millis();
+            let any_unlocked = chapters.iter().any(|chapter| !chapter.is_locked(now));
+            Ok(chapters
+                .into_iter()
+                .filter(|chapter| !any_unlocked || !chapter.is_locked(now))
+                .map(|chapter| chapter.into_chapter(self.site.id))
+                .collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let id = chapter_id(&path)?;
-        let url = format!("{}/api/chapter?chapterId={id}", self.site.api());
-        let response: PageResponse = self.get_json(&url)?;
-        let chapter = response.chapter;
-        if chapter.is_short_link_locked {
-            bail!("{NAME}: chapter is locked behind a short link");
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        if chapter.is_locked_by_coins {
-            bail!("{NAME}: chapter requires coins");
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let id = chapter_id(&path)?;
+            let url = format!("{}/api/chapter?chapterId={id}", self.site.api());
+            let response: PageResponse = self.get_json(&url)?;
+            let chapter = response.chapter;
+            if chapter.is_short_link_locked {
+                bail!("{NAME}: chapter is locked behind a short link");
+            }
+            if chapter.is_locked_by_coins {
+                bail!("{NAME}: chapter requires coins");
+            }
+            if chapter.is_permanently_locked {
+                bail!("{NAME}: chapter is permanently locked");
+            }
+            if chapter.images.is_empty() {
+                bail!("{NAME}: chapter returned no pages");
+            }
+            let mut images = chapter.images;
+            if self.site.sort_by_filename {
+                images.sort_by_key(|image| {
+                    image
+                        .url
+                        .rsplit('/')
+                        .next()
+                        .and_then(|filename| {
+                            let digits: String = filename
+                                .chars()
+                                .skip_while(|c| !c.is_ascii_digit())
+                                .take_while(|c| c.is_ascii_digit())
+                                .collect();
+                            digits.parse::<i64>().ok()
+                        })
+                        .unwrap_or(i64::MAX)
+                });
+            } else {
+                images.sort_by_key(|image| image.order.unwrap_or(i64::MAX));
+            }
+            Ok(images
+                .into_iter()
+                .map(|image| image.url.replace(' ', "%20"))
+                .collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
         }
-        if chapter.is_permanently_locked {
-            bail!("{NAME}: chapter is permanently locked");
-        }
-        if chapter.images.is_empty() {
-            bail!("{NAME}: chapter returned no pages");
-        }
-        let mut images = chapter.images;
-        if self.site.sort_by_filename {
-            images.sort_by_key(|image| {
-                image
-                    .url
-                    .rsplit('/')
-                    .next()
-                    .and_then(|filename| {
-                        let digits: String = filename
-                            .chars()
-                            .skip_while(|c| !c.is_ascii_digit())
-                            .take_while(|c| c.is_ascii_digit())
-                            .collect();
-                        digits.parse::<i64>().ok()
-                    })
-                    .unwrap_or(i64::MAX)
-            });
-        } else {
-            images.sort_by_key(|image| image.order.unwrap_or(i64::MAX));
-        }
-        Ok(images
-            .into_iter()
-            .map(|image| image.url.replace(' ', "%20"))
-            .collect())
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

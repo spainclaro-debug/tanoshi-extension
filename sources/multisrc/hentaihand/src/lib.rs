@@ -46,6 +46,116 @@ const IMAGE_RETRY_DELAY: Duration = Duration::from_millis(350);
 /// One bounded retry for transient API failures (connection reset, timeout);
 /// definite HTTP 4xx answers are never retried.
 const TRANSIENT_RETRY_DELAY: Duration = Duration::from_millis(400);
+/// Per-instance result caches: listings/search results, chapter lists and
+/// page lists are bounded (FIFO) and expire after 90-120 s.
+const LISTING_CACHE_TTL: Duration = Duration::from_secs(90);
+const LISTING_CACHE_MAX: usize = 32;
+const CHAPTER_CACHE_TTL: Duration = Duration::from_secs(120);
+const CHAPTER_CACHE_MAX: usize = 32;
+const PAGE_CACHE_TTL: Duration = Duration::from_secs(120);
+const PAGE_CACHE_MAX: usize = 32;
+
+/// Bounded FIFO TTL cache for parsed results. Every entry expires after `ttl`
+/// and the cache never grows past `max` entries.
+struct TtlCache<T> {
+    entries: Mutex<Vec<(String, T, Instant)>>,
+    ttl: Duration,
+    max: usize,
+}
+
+impl<T: Clone> TtlCache<T> {
+    fn new(ttl: Duration, max: usize) -> Self {
+        Self {
+            entries: Mutex::new(Vec::new()),
+            ttl,
+            max,
+        }
+    }
+
+    fn get(&self, key: &str) -> Option<T> {
+        let entries = self.entries.lock().ok()?;
+        entries
+            .iter()
+            .find(|(cached_key, _, stored)| cached_key == key && stored.elapsed() < self.ttl)
+            .map(|(_, value, _)| value.clone())
+    }
+
+    fn insert(&self, key: &str, value: T) {
+        let Ok(mut entries) = self.entries.lock() else {
+            return;
+        };
+        entries
+            .retain(|(cached_key, _, stored)| cached_key != key && stored.elapsed() < self.ttl);
+        while entries.len() >= self.max {
+            entries.remove(0);
+        }
+        entries.push((key.to_string(), value, Instant::now()));
+    }
+}
+
+/// Cloneable listing snapshot (Tanoshi's `MangaInfo` is not `Clone`).
+#[derive(Clone)]
+struct CachedManga {
+    title: String,
+    path: String,
+    cover_url: String,
+}
+
+impl CachedManga {
+    fn from_info(manga: &MangaInfo) -> Self {
+        Self {
+            title: manga.title.clone(),
+            path: manga.path.clone(),
+            cover_url: manga.cover_url.clone(),
+        }
+    }
+
+    fn to_info(&self, source_id: i64) -> MangaInfo {
+        MangaInfo {
+            source_id,
+            title: self.title.clone(),
+            author: Vec::new(),
+            genre: Vec::new(),
+            status: None,
+            description: None,
+            path: self.path.clone(),
+            cover_url: self.cover_url.clone(),
+        }
+    }
+}
+
+/// Cloneable chapter snapshot (Tanoshi's `ChapterInfo` is not `Clone`).
+#[derive(Clone)]
+struct CachedChapter {
+    title: String,
+    path: String,
+    number: f64,
+    scanlator: Option<String>,
+    uploaded: i64,
+}
+
+impl CachedChapter {
+    fn from_info(chapter: &ChapterInfo) -> Self {
+        Self {
+            title: chapter.title.clone(),
+            path: chapter.path.clone(),
+            number: chapter.number,
+            scanlator: chapter.scanlator.clone(),
+            uploaded: chapter.uploaded,
+        }
+    }
+
+    fn to_info(&self, source_id: i64) -> ChapterInfo {
+        ChapterInfo {
+            source_id,
+            title: self.title.clone(),
+            path: self.path.clone(),
+            number: self.number,
+            scanlator: self.scanlator.clone(),
+            uploaded: self.uploaded,
+        }
+    }
+}
 
 /// One site/source configuration from the embedded `sites.json`.
 #[derive(Clone, Debug, Deserialize)]
@@ -349,9 +459,15 @@ pub struct HentaiHand {
     lang_ids: Mutex<Option<Vec<i64>>>,
     /// Recent `/api/comics/<slug>` bodies (`slug`, `json`, fetched-at).
     detail_cache: Mutex<Vec<(String, String, Instant)>>,
-    /// Query -> resolved `(lookup uri, id)`; `None` marks a miss so repeated
-    /// searches for the same unknown term stay cheap.
+    /// Query -> resolved `(lookup uri, id)`; `None` marks a genuine miss so
+    /// repeated searches for the same unknown term stay cheap.
     query_cache: Mutex<Vec<(String, Option<(&'static str, i64)>)>>,
+    /// Parsed listing/search results, keyed by request path (or `search:<page>:<query>`).
+    listings: TtlCache<Vec<CachedManga>>,
+    /// Chapter lists keyed by manga path.
+    chapters: TtlCache<Vec<CachedChapter>>,
+    /// Page lists keyed by chapter/manga path.
+    pages: TtlCache<Vec<String>>,
 }
 
 impl Default for HentaiHand {
@@ -374,6 +490,9 @@ impl Default for HentaiHand {
             lang_ids: Mutex::new(None),
             detail_cache: Mutex::new(Vec::new()),
             query_cache: Mutex::new(Vec::new()),
+            listings: TtlCache::new(LISTING_CACHE_TTL, LISTING_CACHE_MAX),
+            chapters: TtlCache::new(CHAPTER_CACHE_TTL, CHAPTER_CACHE_MAX),
+            pages: TtlCache::new(PAGE_CACHE_TTL, PAGE_CACHE_MAX),
         }
     }
 }
@@ -446,12 +565,14 @@ impl HentaiHand {
                 return *cached;
             }
         }
+        let mut failed = false;
         for uri in ["tags", "artists", "characters"] {
             let path = format!("/api/{uri}?q={}", urlencoding::encode(query));
             let body = match self.api_get(&path) {
                 Ok(body) => body,
                 Err(error) => {
                     log::debug!("{NAME}: lookup {uri} failed: {error:#}");
+                    failed = true;
                     continue;
                 }
             };
@@ -459,6 +580,7 @@ impl HentaiHand {
                 Ok(results) => results,
                 Err(error) => {
                     log::debug!("{NAME}: lookup {uri} parse failed: {error}");
+                    failed = true;
                     continue;
                 }
             };
@@ -471,8 +593,12 @@ impl HentaiHand {
                 return Some((uri, exact.id));
             }
         }
-        // Do not cache misses: a transient lookup error must not permanently
-        // pin this query to the less reliable plain-text `q` search.
+        // Like the upstream theme (Dec-17): cache a genuine miss, but never a
+        // miss caused by a transient lookup failure (which would pin the query
+        // to the less reliable plain-text `q` search).
+        if !failed {
+            self.store_query_lookup(&cache_key, None);
+        }
         None
     }
 
@@ -659,13 +785,33 @@ impl Extension for HentaiHand {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        let path = self.comic_url(page.max(1), "popular", None, true)?;
-        self.parse_listing(&self.api_get(&path)?)
+        let page = page.max(1);
+        let path = self.comic_url(page, "popular", None, true)?;
+        let cache_key = format!("list:{path}");
+        if let Some(cached) = self.listings.get(&cache_key) {
+            log::debug!("{NAME}: popular page {page} (cache hit)");
+            return Ok(cached.iter().map(|manga| manga.to_info(self.site.id)).collect());
+        }
+        let results = self.parse_listing(&self.api_get(&path)?)?;
+        if !results.is_empty() {
+            self.listings.insert(&cache_key, results.iter().map(CachedManga::from_info).collect());
+        }
+        Ok(results)
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        let path = self.comic_url(page.max(1), "latest", None, true)?;
-        self.parse_listing(&self.api_get(&path)?)
+        let page = page.max(1);
+        let path = self.comic_url(page, "latest", None, true)?;
+        let cache_key = format!("list:{path}");
+        if let Some(cached) = self.listings.get(&cache_key) {
+            log::debug!("{NAME}: latest page {page} (cache hit)");
+            return Ok(cached.iter().map(|manga| manga.to_info(self.site.id)).collect());
+        }
+        let results = self.parse_listing(&self.api_get(&path)?)?;
+        if !results.is_empty() {
+            self.listings.insert(&cache_key, results.iter().map(CachedManga::from_info).collect());
+        }
+        Ok(results)
     }
 
     fn search_manga(
@@ -674,18 +820,27 @@ impl Extension for HentaiHand {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
+        let page = page.max(1);
         let query = query.unwrap_or_default();
         let query = query.trim();
-        let path = self.comic_url(page.max(1), "search", Some(query), true)?;
+        let cache_key = format!("search:{page}:{query}");
+        if let Some(cached) = self.listings.get(&cache_key) {
+            log::debug!("{NAME}: search {query:?} page {page} (cache hit)");
+            return Ok(cached.iter().map(|manga| manga.to_info(self.site.id)).collect());
+        }
+        let path = self.comic_url(page, "search", Some(query), true)?;
         let mut results = self.parse_listing(&self.api_get(&path)?)?;
         if results.is_empty() && !self.resolved_lang_ids().is_empty() {
             // A language-filtered search can legitimately be empty when the
             // site has no match in that language; fall back to a search across
             // every language so the source still returns real results.
-            log::debug!("{NAME}: no match for {query:?} in {}, retrying unfiltered", self.site.lang);
-            let fallback = self.comic_url(page.max(1), "search", Some(query), false)?;
-            results = self.parse_listing(&self.api_get(&fallback)?)?;
+            let fallback = self.comic_url(page, "search", Some(query), false)?;
+            if fallback != path {
+                log::debug!("{NAME}: no match for {query:?} in {}, retrying unfiltered", self.site.lang);
+                results = self.parse_listing(&self.api_get(&fallback)?)?;
+            }
         }
+        self.listings.insert(&cache_key, results.iter().map(CachedManga::from_info).collect());
         Ok(results)
     }
 
@@ -703,8 +858,13 @@ impl Extension for HentaiHand {
             .unwrap_or_default();
         let mut genre: Vec<String> = Vec::new();
         for group in [&comic.tags, &comic.relationships] {
-            if let Some(value) = names(group) {
-                genre.extend(value.split(", ").map(str::to_string));
+            if let Some(values) = group {
+                for value in values {
+                    let name = value.name.trim();
+                    if !name.is_empty() {
+                        genre.push(name.to_string());
+                    }
+                }
             }
         }
         let mut description_parts: Vec<String> = Vec::new();
@@ -739,21 +899,31 @@ impl Extension for HentaiHand {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
+        if let Some(cached) = self.chapters.get(&path) {
+            log::debug!("{NAME}: chapters {path} (cache hit)");
+            return Ok(cached.iter().map(|chapter| chapter.to_info(self.site.id)).collect());
+        }
         // The theme's `chapters = false`: details and the single chapter come
         // from the same endpoint (`/api/comics/<slug>`).
         let comic = self.detail(&path)?;
         let slug = comic.slug.unwrap_or_else(|| slug_from_path(&path));
-        Ok(vec![ChapterInfo {
+        let chapters = vec![ChapterInfo {
             source_id: self.site.id,
             title: "Chapter".to_string(),
             path: slug,
             number: 1.0,
             scanlator: None,
             uploaded: 0,
-        }])
+        }];
+        self.chapters.insert(&path, chapters.iter().map(CachedChapter::from_info).collect());
+        Ok(chapters)
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
+        if let Some(cached) = self.pages.get(&path) {
+            log::debug!("{NAME}: pages {path} (cache hit)");
+            return Ok(cached);
+        }
         let slug = slug_from_path(&path);
         let body = self.api_get(&format!("/api/comics/{slug}/images"))?;
         let response: ImagesDto =
@@ -768,6 +938,7 @@ impl Extension for HentaiHand {
         if pages.is_empty() {
             return Err(anyhow!("{NAME}: no pages found for {slug}"));
         }
+        self.pages.insert(&path, pages.clone());
         Ok(pages)
     }
 

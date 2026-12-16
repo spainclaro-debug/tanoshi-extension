@@ -25,6 +25,7 @@
 //! JSON without the challenge, so search uses the mirror first and falls back
 //! to the primary host. Every other request goes to `comick.live` first.
 
+mod cache;
 mod dto;
 mod parse;
 
@@ -57,6 +58,15 @@ const REFERER: &str = "https://comick.live/";
 const SORT_BY: &str = "created_at";
 const SORT_DIRECTION: &str = "desc";
 const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
+
+/// Per-worker cursor chains for the cursor-paginated listings. `chain[i]` is
+/// the `next_cursor` returned by page `i + 1`, so the cursor to fetch page `p`
+/// is `chain[p - 2]`. Chains are keyed by listing kind + query, expire after
+/// five minutes and are replaced whenever page 1 is requested.
+static CURSOR_CHAINS: std::sync::Mutex<Vec<(String, std::time::Instant, Vec<Option<String>>)>> =
+    std::sync::Mutex::new(Vec::new());
+const CURSOR_TTL: std::time::Duration = std::time::Duration::from_secs(300);
+const CURSOR_MAX: usize = 16;
 
 pub struct Comick {
     client: RateLimitedAgent,
@@ -316,12 +326,23 @@ impl Comick {
         } else {
             [URL, MIRROR_URL]
         };
+        let cache_key = format!("doc:{}:{path}", if mirror_first { "m" } else { "p" });
+        if let Some(body) = cache::get(&cache_key) {
+            log::debug!("{NAME}: cache hit {path}");
+            return Ok(FetchedDocument {
+                final_url: format!("{URL}{path}"),
+                body,
+            });
+        }
         let mut failures: Vec<String> = Vec::new();
         for host in hosts {
             let url = format!("{host}{path}");
             log::debug!("{NAME}: GET {url}");
             match self.client.fetch_document(&url) {
-                Ok(document) => return Ok(document),
+                Ok(document) => {
+                    cache::put(&cache_key, &document.body);
+                    return Ok(document);
+                }
                 Err(error) => {
                     log::debug!("{NAME}: {url} failed ({error:#}); trying next host");
                     failures.push(format!("{url}: {error:#}"));
@@ -339,8 +360,102 @@ impl Comick {
     }
 
     fn get_json<T: DeserializeOwned>(&self, path: &str, mirror_first: bool) -> Result<T> {
+        let key = format!("{}:{path}", if mirror_first { "m" } else { "p" });
+        if let Some(body) = cache::get(&key) {
+            log::debug!("{NAME}: cache hit {path}");
+            return serde_json::from_str(&body)
+                .with_context(|| format!("decoding JSON from {path}"));
+        }
         let body = self.get_text(path, mirror_first)?;
+        cache::put(&key, &body);
         serde_json::from_str(&body).with_context(|| format!("decoding JSON from {path}"))
+    }
+
+    /// Walk the cursor chain to `page`, reusing cursors cached by earlier calls
+    /// so page N costs one request instead of N. Page 1 resets the chain.
+    fn walk_pages(
+        &self,
+        key: &str,
+        target: i64,
+        mut fetch: impl FnMut(i64, Option<&str>) -> Result<CursorResponse>,
+    ) -> Result<Vec<MangaInfo>> {
+        let target = target.clamp(1, MAX_LIST_PAGES);
+        if target == 1 {
+            let data = fetch(1, None)?;
+            if let Ok(mut chains) = CURSOR_CHAINS.lock() {
+                chains.retain(|(cached_key, _, _)| cached_key != key);
+                while chains.len() >= CURSOR_MAX {
+                    chains.remove(0);
+                }
+                chains.push((
+                    key.to_string(),
+                    std::time::Instant::now(),
+                    vec![data.next_cursor.clone()],
+                ));
+            }
+            return Ok(data.data.into_iter().map(manga_from_browse).collect());
+        }
+
+        let mut chain: Vec<Option<String>> = Vec::new();
+        if let Ok(mut chains) = CURSOR_CHAINS.lock() {
+            let now = std::time::Instant::now();
+            chains.retain(|(_, stored, _)| now.duration_since(*stored) < CURSOR_TTL);
+            if let Some((_, _, stored_chain)) = chains.iter().find(|(cached_key, _, _)| cached_key == key) {
+                chain = stored_chain.clone();
+            }
+        }
+
+        if chain.len() >= (target as usize - 1) {
+            let Some(cursor) = chain[target as usize - 2].clone() else {
+                return Ok(Vec::new());
+            };
+            let data = fetch(target, Some(&cursor))?;
+            self.store_cursor(key, target, data.next_cursor.clone());
+            return Ok(data.data.into_iter().map(manga_from_browse).collect());
+        }
+
+        let mut current = chain.len() as i64 + 1;
+        let mut cursor: Option<String> = if chain.is_empty() {
+            None
+        } else {
+            chain.last().cloned().flatten()
+        };
+        if !chain.is_empty() && cursor.is_none() {
+            return Ok(Vec::new());
+        }
+        while current <= target {
+            let data = fetch(current, cursor.as_deref())?;
+            let next = data.next_cursor.clone();
+            self.store_cursor(key, current, next.clone());
+            if current == target {
+                return Ok(data.data.into_iter().map(manga_from_browse).collect());
+            }
+            match next {
+                Some(next) => {
+                    cursor = Some(next);
+                    current += 1;
+                }
+                None => return Ok(Vec::new()),
+            }
+        }
+        Ok(Vec::new())
+    }
+
+    fn store_cursor(&self, key: &str, page: i64, next: Option<String>) {
+        let Ok(mut chains) = CURSOR_CHAINS.lock() else {
+            return;
+        };
+        if let Some((_, _, chain)) = chains.iter_mut().find(|(cached_key, _, _)| cached_key == key) {
+            let index = page.max(1) as usize - 1;
+            if chain.len() <= index {
+                chain.resize(index, None);
+            }
+            if chain.len() == index {
+                chain.push(next);
+            } else {
+                chain[index] = next;
+            }
+        }
     }
 
     fn latest_page(&self, page: i64, cursor: Option<&str>) -> Result<CursorResponse> {
@@ -475,20 +590,11 @@ impl Extension for Comick {
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        // Cursor pagination: page N requires the cursor chain from page 1.
-        let target = page.clamp(1, MAX_LIST_PAGES);
-        let mut cursor: Option<String> = None;
-        for current in 1..=target {
-            let data = self.latest_page(current, cursor.as_deref())?;
-            if current == target {
-                return Ok(data.data.into_iter().map(manga_from_browse).collect());
-            }
-            cursor = data.next_cursor;
-            if cursor.is_none() {
-                return Ok(Vec::new());
-            }
-        }
-        Ok(Vec::new())
+        // Cursor pagination, with per-worker cursor caching: page N requires the
+        // chain from page 1, but cursors learned by earlier calls are reused.
+        self.walk_pages("latest", page, |current, cursor| {
+            self.latest_page(current, cursor)
+        })
     }
 
     fn search_manga(
@@ -506,19 +612,10 @@ impl Extension for Comick {
         {
             bail!("{NAME}: search query must be at least 3 characters");
         }
-        let target = page.clamp(1, MAX_LIST_PAGES);
-        let mut cursor: Option<String> = None;
-        for current in 1..=target {
-            let data = self.search_page(query.as_deref(), cursor.as_deref())?;
-            if current == target {
-                return Ok(data.data.into_iter().map(manga_from_browse).collect());
-            }
-            cursor = data.next_cursor;
-            if cursor.is_none() {
-                return Ok(Vec::new());
-            }
-        }
-        Ok(Vec::new())
+        let key = format!("search:{}", query.as_deref().unwrap_or_default().trim());
+        self.walk_pages(&key, page, |current, cursor| {
+            self.search_page(query.as_deref(), cursor)
+        })
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {

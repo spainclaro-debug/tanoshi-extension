@@ -33,6 +33,8 @@ use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, Sourc
 mod parse;
 use parse::*;
 
+mod cache;
+
 extension_utils::export_extension!(register, GigaViewer, NAME);
 
 const NAME: &str = "GigaViewer";
@@ -189,6 +191,7 @@ fn selected_site() -> Site {
 pub struct GigaViewer {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for GigaViewer {
@@ -198,6 +201,7 @@ impl Default for GigaViewer {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -339,21 +343,43 @@ impl Extension for GigaViewer {
     }
 
     fn get_popular_manga(&self, _page: i64) -> Result<Vec<MangaInfo>> {
-        let mut series = self.default_series_list()?;
-        series.sort_by_key(|item| std::cmp::Reverse(item.like_count.unwrap_or(0)));
-        Ok(series
-            .into_iter()
-            .filter_map(|item| item.into_manga(self.site.id))
-            .collect())
+        let __key = format!("popular:{}", _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let mut series = self.default_series_list()?;
+            series.sort_by_key(|item| std::cmp::Reverse(item.like_count.unwrap_or(0)));
+            Ok(series
+                .into_iter()
+                .filter_map(|item| item.into_manga(self.site.id))
+                .collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, _page: i64) -> Result<Vec<MangaInfo>> {
-        let mut series = self.default_series_list()?;
-        series.sort_by_key(|item| std::cmp::Reverse(item.latest_published_at()));
-        Ok(series
-            .into_iter()
-            .filter_map(|item| item.into_manga(self.site.id))
-            .collect())
+        let __key = format!("latest:{}", _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let mut series = self.default_series_list()?;
+            series.sort_by_key(|item| std::cmp::Reverse(item.latest_published_at()));
+            Ok(series
+                .into_iter()
+                .filter_map(|item| item.into_manga(self.site.id))
+                .collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -362,38 +388,49 @@ impl Extension for GigaViewer {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.as_deref().map(str::trim).unwrap_or_default();
-        if query.is_empty() {
-            let mut series = self.default_series_list()?;
-            series.sort_by_key(|item| std::cmp::Reverse(item.like_count.unwrap_or(0)));
-            return Ok(series
-                .into_iter()
-                .filter_map(|item| item.into_manga(self.site.id))
-                .collect());
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        let data: SearchData = self.post_graphql(
-            parse::SEARCH_QUERY,
-            serde_json::json!({ "keyword": query }),
-        )?;
-        let mut results: Vec<MangaInfo> = data
-            .search_series
-            .edges
-            .into_iter()
-            .map(|edge| edge.node)
-            .filter_map(|item| item.into_manga(self.site.id))
-            .collect();
-        if results.is_empty() {
-            // The search index can lag; fall back to the configured lists so a
-            // keyword that is visible in them still resolves.
-            let needle = query.to_lowercase();
-            results = self
-                .default_series_list()?
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.as_deref().map(str::trim).unwrap_or_default();
+            if query.is_empty() {
+                let mut series = self.default_series_list()?;
+                series.sort_by_key(|item| std::cmp::Reverse(item.like_count.unwrap_or(0)));
+                return Ok(series
+                    .into_iter()
+                    .filter_map(|item| item.into_manga(self.site.id))
+                    .collect());
+            }
+            let data: SearchData = self.post_graphql(
+                parse::SEARCH_QUERY,
+                serde_json::json!({ "keyword": query }),
+            )?;
+            let mut results: Vec<MangaInfo> = data
+                .search_series
+                .edges
                 .into_iter()
-                .filter(|item| item.title.to_lowercase().contains(&needle))
+                .map(|edge| edge.node)
                 .filter_map(|item| item.into_manga(self.site.id))
                 .collect();
+            if results.is_empty() {
+                // The search index can lag; fall back to the configured lists so a
+                // keyword that is visible in them still resolves.
+                let needle = query.to_lowercase();
+                results = self
+                    .default_series_list()?
+                    .into_iter()
+                    .filter(|item| item.title.to_lowercase().contains(&needle))
+                    .filter_map(|item| item.into_manga(self.site.id))
+                    .collect();
+            }
+            Ok(results)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
         }
-        Ok(results)
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -402,43 +439,65 @@ impl Extension for GigaViewer {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let series_id = self.resolve_series_id(&path)?;
-        let details = self.fetch_series_details(&series_id)?;
-        let mut products = self.fetch_readable_products(
-            &series_id,
-            "episode",
-            details.episodes.total_count,
-        )?;
-        products.extend(self.fetch_readable_products(
-            &series_id,
-            "volume",
-            details.volumes.total_count,
-        )?);
-        Ok(products
-            .into_iter()
-            .map(|product| {
-                let kind = product.kind().to_string();
-                product.into_chapter(self.site.id, &kind)
-            })
-            .collect())
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let series_id = self.resolve_series_id(&path)?;
+            let details = self.fetch_series_details(&series_id)?;
+            let mut products = self.fetch_readable_products(
+                &series_id,
+                "episode",
+                details.episodes.total_count,
+            )?;
+            products.extend(self.fetch_readable_products(
+                &series_id,
+                "volume",
+                details.volumes.total_count,
+            )?);
+            Ok(products
+                .into_iter()
+                .map(|product| {
+                    let kind = product.kind().to_string();
+                    product.into_chapter(self.site.id, &kind)
+                })
+                .collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let url = self.chapter_page(&path)?;
-        let document = self.get_page(&url)?;
-        let selector =
-            scraper::Selector::parse("script#episode-json").expect("static selector");
-        let raw = document
-            .select(&selector)
-            .next()
-            .and_then(|script| script.value().attr("data-value"))
-            .ok_or_else(|| anyhow!("{NAME}: no episode-json on {url}"))?;
-        let viewer: ViewerDto =
-            serde_json::from_str(raw).with_context(|| format!("parsing {url}"))?;
-        match viewer.readable_product.page_structure {
-            Some(structure) => structure.image_urls(),
-            None => bail!("{NAME}: chapter is unavailable or must be purchased"),
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let url = self.chapter_page(&path)?;
+            let document = self.get_page(&url)?;
+            let selector =
+                scraper::Selector::parse("script#episode-json").expect("static selector");
+            let raw = document
+                .select(&selector)
+                .next()
+                .and_then(|script| script.value().attr("data-value"))
+                .ok_or_else(|| anyhow!("{NAME}: no episode-json on {url}"))?;
+            let viewer: ViewerDto =
+                serde_json::from_str(raw).with_context(|| format!("parsing {url}"))?;
+            match viewer.readable_product.page_structure {
+                Some(structure) => structure.image_urls(),
+                None => bail!("{NAME}: chapter is unavailable or must be purchased"),
+            }
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

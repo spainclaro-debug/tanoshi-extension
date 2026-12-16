@@ -1,0 +1,68 @@
+[
+  {
+    "key": "zinmangaart-clanmanhwa",
+    "name": "ClanManhwa",
+    "url": "https://www.clanmanhwa.com",
+    "id": 5510574955012226010,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://www.clanmanhwa.com/favicon.ico"
+  },
+  {
+    "key": "zinmangaart-harimangacouk",
+    "name": "HariManga.co.uk",
+    "url": "https://www.harimanga.co.uk",
+    "id": 8911626613728790952,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://www.harimanga.co.uk/favicon.ico",
+    "search_path": "/home"
+  },
+  {
+    "key": "zinmangaart-harimangauscom",
+    "name": "HariManga.us.com",
+    "url": "https://www.harimanga.us.com",
+    "id": 8958939019114717552,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://www.harimanga.us.com/favicon.ico",
+    "search_path": "/home"
+  },
+  {
+    "key": "zinmangaart-kunmangacouk",
+    "name": "KunManga.co.uk",
+    "url": "https://www.kunmanga.co.uk",
+    "id": 2059091935143168125,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://www.kunmanga.co.uk/favicon.ico",
+    "search_path": "/home"
+  },
+  {
+    "key": "zinmangaart-kunmangaonline",
+    "name": "Kun Manga Online",
+    "url": "https://www.kunmanga.online",
+    "id": 7947062020376654174,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://www.kunmanga.online/favicon.ico"
+  },
+  {
+    "key": "zinmangaart-zinmangaart",
+    "name": "ZinManga.art",
+    "url": "https://www.zinmanga.art",
+    "id": 6258158339369741215,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://www.zinmanga.art/favicon.ico"
+  },
+  {
+    "key": "zinmangaart-zinmanganet",
+    "name": "Zinmanga.net",
+    "url": "https://www.zinmanga.net",
+    "id": 1987105317893699901,
+    "lang": "en",
+    "nsfw": false,
+    "icon": "https://www.zinmanga.net/favicon.ico"
+  }
+]

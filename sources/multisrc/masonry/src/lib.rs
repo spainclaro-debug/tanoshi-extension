@@ -38,6 +38,8 @@ use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, Sourc
 
 mod parse;
 
+mod cache;
+
 extension_utils::export_extension!(register, Masonry, NAME);
 
 const NAME: &str = "Masonry";
@@ -212,6 +214,7 @@ fn selected_site() -> Site {
 pub struct Masonry {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for Masonry {
@@ -221,6 +224,7 @@ impl Default for Masonry {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -266,11 +270,33 @@ impl Extension for Masonry {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.listing(&self.site.grid_url("popular", page))
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.listing(&self.site.grid_url("popular", page))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.listing(&self.site.grid_url("newest", page))
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.listing(&self.site.grid_url("newest", page))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -279,12 +305,23 @@ impl Extension for Masonry {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        let query = query.trim();
-        if query.is_empty() {
-            return self.get_popular_manga(page);
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        self.listing(&self.site.search_url(page, query))
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            let query = query.trim();
+            if query.is_empty() {
+                return self.get_popular_manga(page);
+            }
+            self.listing(&self.site.search_url(page, query))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -294,23 +331,45 @@ impl Extension for Masonry {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        // A gallery is a single-chapter work; the chapter path is the gallery
-        // page itself, so no extra request is needed.
-        let chapters = parse::chapters(&self.site, &path);
-        if chapters.is_empty() {
-            return Err(anyhow!("{}: no chapters found at {path}", self.site.key));
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(chapters)
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            // A gallery is a single-chapter work; the chapter path is the gallery
+            // page itself, so no extra request is needed.
+            let chapters = parse::chapters(&self.site, &path);
+            if chapters.is_empty() {
+                return Err(anyhow!("{}: no chapters found at {path}", self.site.key));
+            }
+            Ok(chapters)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let url = self.site.absolute(&path);
-        let document = self.get_html(&url)?;
-        let pages = parse::pages(&self.site, &document);
-        if pages.is_empty() {
-            return Err(anyhow!("{}: no pages found at {url}", self.site.key));
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(pages)
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let url = self.site.absolute(&path);
+            let document = self.get_html(&url)?;
+            let pages = parse::pages(&self.site, &document);
+            if pages.is_empty() {
+                return Err(anyhow!("{}: no pages found at {url}", self.site.key));
+            }
+            Ok(pages)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

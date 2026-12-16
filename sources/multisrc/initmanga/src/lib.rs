@@ -24,6 +24,8 @@ use scraper::Html;
 use serde::Deserialize;
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
+
 extension_utils::export_extension!(register, InitManga, NAME);
 
 const NAME: &str = "InitManga";
@@ -406,6 +408,7 @@ fn status_name(document: &Html) -> Option<String> {
 pub struct InitManga {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for InitManga {
@@ -415,6 +418,7 @@ impl Default for InitManga {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -674,11 +678,33 @@ impl Extension for InitManga {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.listing(&self.site.popular_slug.clone(), page)
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.listing(&self.site.popular_slug.clone(), page)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.listing(&self.site.latest_slug.clone(), page)
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.listing(&self.site.latest_slug.clone(), page)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -687,36 +713,47 @@ impl Extension for InitManga {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        let query = query.trim();
-        if query.is_empty() {
-            return self.listing(&self.site.popular_slug.clone(), page);
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        let base = self.site.base();
-        let url = format!(
-            "{base}/wp-json/initlise/v1/search?term={}&page={}",
-            urlencoding::encode(query),
-            page.max(1)
-        );
-        let results: Vec<SearchDto> = self.fetch_json(&url)?;
-        Ok(results
-            .into_iter()
-            .filter(|result| result.post_type == "manga")
-            .filter_map(|result| {
-                let title = strip_tags(&result.title);
-                let path = site_path(&base, &result.url)?;
-                Some(MangaInfo {
-                    source_id: self.site.id,
-                    title,
-                    author: Vec::new(),
-                    genre: Vec::new(),
-                    status: None,
-                    description: None,
-                    path,
-                    cover_url: result.thumb.unwrap_or_default(),
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            let query = query.trim();
+            if query.is_empty() {
+                return self.listing(&self.site.popular_slug.clone(), page);
+            }
+            let base = self.site.base();
+            let url = format!(
+                "{base}/wp-json/initlise/v1/search?term={}&page={}",
+                urlencoding::encode(query),
+                page.max(1)
+            );
+            let results: Vec<SearchDto> = self.fetch_json(&url)?;
+            Ok(results
+                .into_iter()
+                .filter(|result| result.post_type == "manga")
+                .filter_map(|result| {
+                    let title = strip_tags(&result.title);
+                    let path = site_path(&base, &result.url)?;
+                    Some(MangaInfo {
+                        source_id: self.site.id,
+                        title,
+                        author: Vec::new(),
+                        genre: Vec::new(),
+                        status: None,
+                        description: None,
+                        path,
+                        cover_url: result.thumb.unwrap_or_default(),
+                    })
                 })
-            })
-            .collect())
+                .collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -803,45 +840,67 @@ impl Extension for InitManga {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        self.chapters(&path)
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            self.chapters(&path)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let base = self.site.base();
-        let url = format!("{}{}", base, path.trim_end_matches('/'));
-        let url = format!("{url}/");
-        let body = self.fetch_text(&url)?;
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let base = self.site.base();
+            let url = format!("{}{}", base, path.trim_end_matches('/'));
+            let url = format!("{url}/");
+            let body = self.fetch_text(&url)?;
 
-        // Plain (non-encrypted) reader first.
-        if !body.contains("\"ciphertext\"") {
-            let document = Html::parse_document(&body);
-            if let Ok(selector) = scraper::Selector::parse("div#chapter-content > img") {
-                let images: Vec<String> = document
-                    .select(&selector)
-                    .filter_map(|image| {
-                        ["data-original-src", "data-src", "src"]
-                            .into_iter()
-                            .find_map(|attribute| image.value().attr(attribute))
-                    })
-                    .filter_map(|src| absolute(&base, src))
-                    .collect();
-                if !images.is_empty() {
-                    return Ok(images);
+            // Plain (non-encrypted) reader first.
+            if !body.contains("\"ciphertext\"") {
+                let document = Html::parse_document(&body);
+                if let Ok(selector) = scraper::Selector::parse("div#chapter-content > img") {
+                    let images: Vec<String> = document
+                        .select(&selector)
+                        .filter_map(|image| {
+                            ["data-original-src", "data-src", "src"]
+                                .into_iter()
+                                .find_map(|attribute| image.value().attr(attribute))
+                        })
+                        .filter_map(|src| absolute(&base, src))
+                        .collect();
+                    if !images.is_empty() {
+                        return Ok(images);
+                    }
                 }
+                if body.contains("imip-protected-gallery") {
+                    bail!(
+                        "{}: chapter uses the imip image protector; reading requires the site's JS reader",
+                        self.site.key
+                    );
+                }
+                bail!("{}: no page images found at {url}", self.site.key);
             }
-            if body.contains("imip-protected-gallery") {
-                bail!(
-                    "{}: chapter uses the imip image protector; reading requires the site's JS reader",
-                    self.site.key
-                );
+            let images = self.decrypt_chapter(&body, &url)?;
+            if images.is_empty() {
+                bail!("{}: decrypted chapter at {url} has no images", self.site.key);
             }
-            bail!("{}: no page images found at {url}", self.site.key);
+            Ok(images)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
         }
-        let images = self.decrypt_chapter(&body, &url)?;
-        if images.is_empty() {
-            bail!("{}: decrypted chapter at {url} has no images", self.site.key);
-        }
-        Ok(images)
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

@@ -317,11 +317,11 @@
  {
   "key": "madara-mangalek",
   "name": "مانجا ليك",
-  "url": "https://mangalik.net",
+  "url": "https://mangaleknet.com",
   "id": 918460697583900080,
   "lang": "ar",
   "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/mangalik.net.ico",
+  "icon": "https://icons.duckduckgo.com/ip3/mangaleknet.com.ico",
   "sub": "manga",
   "listing": "ajax",
   "chapters": "ajax"
@@ -365,11 +365,11 @@
  {
   "key": "madara-mangastarz",
   "name": "Manga Starz",
-  "url": "https://starzmanga.net",
+  "url": "https://starzmanga.org",
   "id": 6058166507489091982,
   "lang": "ar",
   "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/starzmanga.net.ico",
+  "icon": "https://icons.duckduckgo.com/ip3/starzmanga.org.ico",
   "sub": "manga",
   "listing": "ajax",
   "chapters": "inline"
@@ -552,7 +552,8 @@
   "icon": "https://icons.duckduckgo.com/ip3/cucumbermanga.com.ico",
   "sub": "manga",
   "listing": "ajax",
-  "chapters": "ajax"
+  "chapters": "ajax",
+  "ajax_template": "wp-manga/content/content-archive"
  },
  {
   "key": "madara-decadencescans",
@@ -859,16 +860,17 @@
   "chapters": "ajax"
  },
  {
-  "key": "madara-mangaforfreecom",
-  "name": "Mangaforfree.com",
-  "url": "https://mangaforfree.com",
-  "id": 1099222169691387069,
+  "key": "madara-mangadistrict",
+  "name": "Manga District",
+  "url": "https://mangadistrict.com",
+  "id": 2964723819258267786,
   "lang": "en",
-  "nsfw": true,
-  "icon": "https://icons.duckduckgo.com/ip3/mangaforfree.com.ico",
-  "sub": "manga",
-  "listing": "ajax",
-  "chapters": "ajax_paginated"
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/mangadistrict.com.ico",
+  "sub": "series",
+  "listing": "html",
+  "chapters": "inline",
+  "cookies": "mtp_view=classic"
  },
  {
   "key": "madara-mangafree",
@@ -895,6 +897,18 @@
   "chapters": "inline"
  },
  {
+  "key": "madara-mangaowlio",
+  "name": "MangaOwl.io (unoriginal)",
+  "url": "https://mangaowl.io",
+  "id": 2031498907928923621,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/mangaowl.io.ico",
+  "sub": "read-1",
+  "listing": "ajax",
+  "chapters": "ajax"
+ },
+ {
   "name": "MangaRead.org",
   "url": "https://www.mangaread.org",
   "id": 2681651342533848540,
@@ -907,16 +921,16 @@
   "key": "madara-mangareadorg"
  },
  {
-  "name": "Mangasushi",
-  "url": "https://mangasushi.org",
-  "id": 3606721916149050760,
+  "key": "madara-manhuahot",
+  "name": "ManhuaHot",
+  "url": "https://manhuahot.com",
+  "id": 7638481723868333116,
   "lang": "en",
   "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/mangasushi.org.ico",
+  "icon": "https://icons.duckduckgo.com/ip3/manhuahot.com.ico",
   "sub": "manga",
   "listing": "ajax",
-  "chapters": "ajax",
-  "key": "madara-mangasushi"
+  "chapters": "inline"
  },
  {
   "key": "madara-manhuaplus",
@@ -943,18 +957,6 @@
   "key": "madara-manhwa18today"
  },
  {
-  "key": "madara-manhwacomics",
-  "name": "Manhwa Comics",
-  "url": "https://manhwacomics.com",
-  "id": 3386088694317815151,
-  "lang": "en",
-  "nsfw": true,
-  "icon": "https://icons.duckduckgo.com/ip3/manhwacomics.com.ico",
-  "sub": "manhwa",
-  "listing": "ajax",
-  "chapters": "ajax"
- },
- {
   "key": "madara-manhwaden",
   "name": "ManhwaDen",
   "url": "https://www.manhwaden.com",
@@ -967,25 +969,38 @@
   "chapters": "ajax"
  },
  {
-  "key": "madara-manhwahubto",
-  "name": "ManhwaHub.to",
-  "url": "https://manhwahub.to",
-  "id": 3868891550336834170,
+  "key": "madara-manhwatop",
+  "name": "Manhwatop",
+  "url": "https://manhwatop.com",
+  "id": 5177484976652938680,
   "lang": "en",
-  "nsfw": true,
-  "icon": "https://icons.duckduckgo.com/ip3/manhwahub.to.ico",
-  "sub": "manhwa",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwatop.com.ico",
+  "sub": "manga",
   "listing": "ajax",
-  "chapters": "admin_get"
+  "chapters": "ajax"
  },
  {
-  "key": "madara-paritehaber",
-  "name": "Paritehaber",
-  "url": "https://www.paritehaber.com",
-  "id": 3740623306758763677,
+  "name": "NovelCrow",
+  "url": "https://novelcrow.com",
+  "id": 4344163117450761946,
   "lang": "en",
   "nsfw": true,
-  "icon": "https://icons.duckduckgo.com/ip3/www.paritehaber.com.ico",
+  "icon": "https://icons.duckduckgo.com/ip3/novelcrow.com.ico",
+  "sub": "comic",
+  "listing": "html",
+  "chapters": "ajax",
+  "author_selector": "div.artist-content > a",
+  "key": "madara-novelcrow"
+ },
+ {
+  "key": "madara-pornhwaz",
+  "name": "Pornhwaz",
+  "url": "https://www.pornhwaz.com",
+  "id": 2311025425739352818,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/www.pornhwaz.com.ico",
   "sub": "manga",
   "listing": "ajax",
   "chapters": "inline"
@@ -1000,31 +1015,8 @@
   "icon": "https://icons.duckduckgo.com/ip3/rubycomics.net.ico",
   "sub": "manga",
   "listing": "ajax",
-  "chapters": "ajax"
- },
- {
-  "key": "madara-s2manga",
-  "name": "S2Manga",
-  "url": "https://s2read.com",
-  "id": 4870917758913494428,
-  "lang": "en",
-  "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/s2read.com.ico",
-  "sub": "manga",
-  "listing": "ajax",
-  "chapters": "inline"
- },
- {
-  "key": "madara-sleepytranslations",
-  "name": "Sleepy Translations",
-  "url": "https://sleepytranslations.com",
-  "id": 5756634909776784131,
-  "lang": "en",
-  "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/sleepytranslations.com.ico",
-  "sub": "manga",
-  "listing": "ajax",
-  "chapters": "ajax"
+  "chapters": "ajax",
+  "ajax_template": "wp-manga/content/content-archive"
  },
  {
   "name": "ToonGod",
@@ -1039,16 +1031,16 @@
   "key": "madara-toongod"
  },
  {
-  "key": "madara-toonizy",
-  "name": "Toonizy",
-  "url": "https://toonizy.com",
-  "id": 5404499323728358840,
+  "key": "madara-topmanhua",
+  "name": "Top Manhua",
+  "url": "https://mangatop.org",
+  "id": 368848319592333339,
   "lang": "en",
   "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/toonizy.com.ico",
-  "sub": "webtoon",
+  "icon": "https://icons.duckduckgo.com/ip3/mangatop.org.ico",
+  "sub": "series",
   "listing": "ajax",
-  "chapters": "ajax"
+  "chapters": "ajax_paginated"
  },
  {
   "key": "madara-topmanhuafan",
@@ -1087,18 +1079,6 @@
   "chapters": "ajax"
  },
  {
-  "name": "WebtoonXYZ",
-  "url": "https://www.webtoon.xyz",
-  "id": 6750082404202711318,
-  "lang": "en",
-  "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/www.webtoon.xyz.ico",
-  "sub": "read",
-  "listing": "ajax",
-  "chapters": "inline",
-  "key": "madara-webtoonxyz"
- },
- {
   "key": "madara-yakshacomics",
   "name": "YakshaComics",
   "url": "https://yakshacomics.com",
@@ -1111,28 +1091,16 @@
   "chapters": "inline"
  },
  {
-  "key": "madara-yaoihub",
-  "name": "Yaoihub",
-  "url": "https://yaoihub.org",
-  "id": 6718273076571980404,
-  "lang": "en",
-  "nsfw": true,
-  "icon": "https://icons.duckduckgo.com/ip3/yaoihub.org.ico",
-  "sub": "manga",
-  "listing": "ajax",
-  "chapters": "ajax"
- },
- {
-  "key": "madara-zazamanga",
-  "name": "Zazamanga",
-  "url": "https://www.zazamanga.com",
-  "id": 1264036757248780997,
+  "name": "YaoiScan",
+  "url": "https://yaoiscan.com",
+  "id": 4439807782838127935,
   "lang": "en",
   "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/www.zazamanga.com.ico",
+  "icon": "https://icons.duckduckgo.com/ip3/yaoiscan.com.ico",
   "sub": "manga",
-  "listing": "html",
-  "chapters": "inline"
+  "listing": "ajax",
+  "chapters": "inline",
+  "key": "madara-yaoiscan"
  },
  {
   "key": "madara-manga18free",
@@ -1147,19 +1115,6 @@
   "chapters": "admin"
  },
  {
-  "key": "madara-mangadistrict",
-  "name": "Manga District",
-  "url": "https://mangadistrict.com",
-  "id": 2964723819258267786,
-  "lang": "en",
-  "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/mangadistrict.com.ico",
-  "sub": "series",
-  "listing": "html",
-  "chapters": "inline",
-  "cookies": "mtp_view=classic"
- },
- {
   "key": "madara-mangaeclipse",
   "name": "Manga Eclipse",
   "url": "https://mangaeclipse.com",
@@ -1170,6 +1125,18 @@
   "sub": "manga",
   "listing": "ajax",
   "chapters": "inline"
+ },
+ {
+  "key": "madara-mangaforfreecom",
+  "name": "Mangaforfree.com",
+  "url": "https://mangaforfree.com",
+  "id": 1099222169691387069,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/mangaforfree.com.ico",
+  "sub": "manga",
+  "listing": "ajax",
+  "chapters": "ajax_paginated"
  },
  {
   "name": "MangaGG",
@@ -1196,18 +1163,6 @@
   "chapters": "admin_get"
  },
  {
-  "key": "madara-mangaowlio",
-  "name": "MangaOwl.io (unoriginal)",
-  "url": "https://mangaowl.io",
-  "id": 2031498907928923621,
-  "lang": "en",
-  "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/mangaowl.io.ico",
-  "sub": "read-1",
-  "listing": "ajax",
-  "chapters": "ajax"
- },
- {
   "key": "madara-mangaparktv",
   "name": "MangaPark.tv (unoriginal)",
   "url": "https://mangapark.tv",
@@ -1220,16 +1175,16 @@
   "chapters": "ajax"
  },
  {
-  "key": "madara-manhuahot",
-  "name": "ManhuaHot",
-  "url": "https://manhuahot.com",
-  "id": 7638481723868333116,
+  "name": "Mangasushi",
+  "url": "https://mangasushi.org",
+  "id": 3606721916149050760,
   "lang": "en",
   "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/manhuahot.com.ico",
+  "icon": "https://icons.duckduckgo.com/ip3/mangasushi.org.ico",
   "sub": "manga",
   "listing": "ajax",
-  "chapters": "inline"
+  "chapters": "ajax",
+  "key": "madara-mangasushi"
  },
  {
   "key": "madara-manhuanext",
@@ -1268,6 +1223,30 @@
   "key": "madara-manhwa68"
  },
  {
+  "key": "madara-manhwacomics",
+  "name": "Manhwa Comics",
+  "url": "https://manhwacomics.com",
+  "id": 3386088694317815151,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwacomics.com.ico",
+  "sub": "manhwa",
+  "listing": "ajax",
+  "chapters": "ajax"
+ },
+ {
+  "key": "madara-manhwahubto",
+  "name": "ManhwaHub.to",
+  "url": "https://manhwahub.to",
+  "id": 3868891550336834170,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/manhwahub.to.ico",
+  "sub": "manhwa",
+  "listing": "ajax",
+  "chapters": "admin_get"
+ },
+ {
   "key": "madara-manhwareads",
   "name": "Manhwa Reads",
   "url": "https://manhwareads.com",
@@ -1298,31 +1277,6 @@
   "genre_selector": ".mt-detail-genres a"
  },
  {
-  "key": "madara-manhwatop",
-  "name": "Manhwatop",
-  "url": "https://manhwatop.com",
-  "id": 5177484976652938680,
-  "lang": "en",
-  "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/manhwatop.com.ico",
-  "sub": "manga",
-  "listing": "ajax",
-  "chapters": "ajax"
- },
- {
-  "name": "NovelCrow",
-  "url": "https://novelcrow.com",
-  "id": 4344163117450761946,
-  "lang": "en",
-  "nsfw": true,
-  "icon": "https://icons.duckduckgo.com/ip3/novelcrow.com.ico",
-  "sub": "comic",
-  "listing": "html",
-  "chapters": "ajax",
-  "author_selector": "div.artist-content > a",
-  "key": "madara-novelcrow"
- },
- {
   "key": "madara-octopusmanga",
   "name": "OctopusManga",
   "url": "https://octopusmanga.com",
@@ -1332,7 +1286,8 @@
   "icon": "https://icons.duckduckgo.com/ip3/octopusmanga.com.ico",
   "sub": "manga",
   "listing": "ajax",
-  "chapters": "ajax"
+  "chapters": "ajax",
+  "ajax_template": "wp-manga/content/content-archive"
  },
  {
   "key": "madara-orchisasia",
@@ -1347,6 +1302,18 @@
   "chapters": "inline"
  },
  {
+  "key": "madara-paritehaber",
+  "name": "Paritehaber",
+  "url": "https://www.paritehaber.com",
+  "id": 3740623306758763677,
+  "lang": "en",
+  "nsfw": true,
+  "icon": "https://icons.duckduckgo.com/ip3/www.paritehaber.com.ico",
+  "sub": "manga",
+  "listing": "ajax",
+  "chapters": "inline"
+ },
+ {
   "key": "madara-petrotechsociety",
   "name": "Petrotechsociety",
   "url": "https://www.petrotechsociety.org",
@@ -1354,18 +1321,6 @@
   "lang": "en",
   "nsfw": true,
   "icon": "https://icons.duckduckgo.com/ip3/www.petrotechsociety.org.ico",
-  "sub": "manga",
-  "listing": "ajax",
-  "chapters": "inline"
- },
- {
-  "key": "madara-pornhwaz",
-  "name": "Pornhwaz",
-  "url": "https://www.pornhwaz.com",
-  "id": 2311025425739352818,
-  "lang": "en",
-  "nsfw": true,
-  "icon": "https://icons.duckduckgo.com/ip3/www.pornhwaz.com.ico",
   "sub": "manga",
   "listing": "ajax",
   "chapters": "inline"
@@ -1383,6 +1338,18 @@
   "chapters": "ajax"
  },
  {
+  "key": "madara-s2manga",
+  "name": "S2Manga",
+  "url": "https://s2read.com",
+  "id": 4870917758913494428,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/s2read.com.ico",
+  "sub": "manga",
+  "listing": "ajax",
+  "chapters": "inline"
+ },
+ {
   "name": "Setsu Scans",
   "url": "https://setsuscans.com",
   "id": 8546397272954539389,
@@ -1394,6 +1361,18 @@
   "chapters": "ajax",
   "status_selector": "div.summary-heading:contains(status) + div.summary-content",
   "key": "madara-setsuscans"
+ },
+ {
+  "key": "madara-sleepytranslations",
+  "name": "Sleepy Translations",
+  "url": "https://sleepytranslations.com",
+  "id": 5756634909776784131,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/sleepytranslations.com.ico",
+  "sub": "manga",
+  "listing": "ajax",
+  "chapters": "ajax"
  },
  {
   "key": "madara-toonily",
@@ -1408,16 +1387,16 @@
   "chapters": "ajax"
  },
  {
-  "key": "madara-topmanhua",
-  "name": "Top Manhua",
-  "url": "https://mangatop.org",
-  "id": 368848319592333339,
+  "key": "madara-toonizy",
+  "name": "Toonizy",
+  "url": "https://toonizy.com",
+  "id": 5404499323728358840,
   "lang": "en",
   "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/mangatop.org.ico",
-  "sub": "series",
+  "icon": "https://icons.duckduckgo.com/ip3/toonizy.com.ico",
+  "sub": "webtoon",
   "listing": "ajax",
-  "chapters": "ajax_paginated"
+  "chapters": "ajax"
  },
  {
   "key": "madara-webtoonscan",
@@ -1432,16 +1411,28 @@
   "chapters": "admin_get"
  },
  {
-  "name": "YaoiScan",
-  "url": "https://yaoiscan.com",
-  "id": 4439807782838127935,
+  "name": "WebtoonXYZ",
+  "url": "https://www.webtoon.xyz",
+  "id": 6750082404202711318,
   "lang": "en",
   "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/yaoiscan.com.ico",
-  "sub": "manga",
+  "icon": "https://icons.duckduckgo.com/ip3/www.webtoon.xyz.ico",
+  "sub": "read",
   "listing": "ajax",
   "chapters": "inline",
-  "key": "madara-yaoiscan"
+  "key": "madara-webtoonxyz"
+ },
+ {
+  "key": "madara-zazamanga",
+  "name": "Zazamanga",
+  "url": "https://www.zazamanga.com",
+  "id": 1264036757248780997,
+  "lang": "en",
+  "nsfw": false,
+  "icon": "https://icons.duckduckgo.com/ip3/www.zazamanga.com.ico",
+  "sub": "manga",
+  "listing": "html",
+  "chapters": "inline"
  },
  {
   "key": "madara-apollcomics",
@@ -1585,10 +1576,10 @@
   "archive_selector": "div.page-listing-item > div.row > div",
   "archive_link": "a[href]",
   "title_selector": "div.thumble-container p.titleMangaSingle",
-  "author_selector": "section#section-sinopsis div.d-flex:has(div:contains(Autor)) p a",
-  "genre_selector": "section#section-sinopsis div.d-flex:has(div:contains(Generos)) p a",
-  "status_selector": "section#section-sinopsis div.d-flex:has(div:contains(Estado)) p",
-  "description_selector": "section#section-sinopsis > p",
+  "author_selector": "#section-sinopsis div.d-flex:has(div:contains(Autor)) p a",
+  "genre_selector": "#section-sinopsis div.d-flex:has(div:contains(Generos)) p a",
+  "status_selector": "button.titleMangaSingle",
+  "description_selector": "#section-sinopsis > section > p",
   "cover_selector": "div.thumble-container img.img-responsive",
   "key": "madara-mangasnosekai"
  },
@@ -1800,11 +1791,11 @@
  },
  {
   "name": "Manga-Scantrad",
-  "url": "https://manga-scantrad.io",
+  "url": "https://manga-scantrad.com",
   "id": 540252682818453285,
   "lang": "fr",
   "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/manga-scantrad.io.ico",
+  "icon": "https://icons.duckduckgo.com/ip3/manga-scantrad.com.ico",
   "sub": "manga",
   "listing": "ajax",
   "chapters": "ajax",
@@ -2263,7 +2254,7 @@
   "nsfw": true,
   "icon": "https://icons.duckduckgo.com/ip3/tankouhentai.com.ico",
   "sub": "manga",
-  "listing": "ajax",
+  "listing": "html",
   "chapters": "ajax"
  },
  {
@@ -2469,18 +2460,6 @@
   "sub": "manga",
   "listing": "html",
   "chapters": "ajax"
- },
- {
-  "name": "Hayalistic",
-  "url": "https://hayalistic.online",
-  "id": 546920749196078093,
-  "lang": "tr",
-  "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/hayalistic.online.ico",
-  "sub": "manga",
-  "listing": "html",
-  "chapters": "inline",
-  "key": "madara-hayalistic"
  },
  {
   "key": "madara-kuroimanga",
@@ -2817,25 +2796,13 @@
   "chapters": "inline"
  },
  {
-  "name": "TruyenTini",
-  "url": "https://truyentini.net",
-  "id": 7837268511554362907,
-  "lang": "vi",
-  "nsfw": false,
-  "icon": "https://icons.duckduckgo.com/ip3/truyentini.net.ico",
-  "sub": "truyen",
-  "listing": "ajax",
-  "chapters": "ajax",
-  "key": "madara-truyentini"
- },
- {
   "key": "madara-truyentranhdammy",
   "name": "Truyện tranh đam mỹ",
-  "url": "https://truyentranhdammyy.site",
+  "url": "https://truyentranhdammy.site",
   "id": 3809566188515992024,
   "lang": "vi",
   "nsfw": true,
-  "icon": "https://icons.duckduckgo.com/ip3/truyentranhdammyy.site.ico",
+  "icon": "https://icons.duckduckgo.com/ip3/truyentranhdammy.site.ico",
   "sub": "manga",
   "listing": "ajax",
   "chapters": "admin"

@@ -1,9 +1,10 @@
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
+use networking::build_rate_limited_ureq_agent;
 use std::collections::HashSet;
 use tanoshi_lib::prelude::{ChapterInfo, MangaInfo};
 
 use crate::{
-    CHAPTER_PAGE_LIMIT, Mangadex, NAME, URL,
+    CHAPTER_PAGE_LIMIT, Mangadex, NAME, REQUESTS_PER_SECOND, URL, cache,
     dto::{
         Collection, Entity, ResultsAtHome,
         manga::{Chapter, Manga},
@@ -13,6 +14,23 @@ use crate::{
 };
 
 impl Mangadex {
+
+    /// JSON GET with the response body kept in the per-worker TTL cache.
+    fn cached_json<T: serde::de::DeserializeOwned>(&self, url: &str) -> Result<T> {
+        if let Some(body) = cache::get(url) {
+            log::debug!("{NAME}: cache hit {url}");
+            return serde_json::from_str(&body)
+                .with_context(|| format!("decoding MangaDex response from {url}"));
+        }
+        let body = self
+            .client
+            .fetch_text(url)
+            .with_context(|| format!("invalid MangaDex response from {url}"))?;
+        cache::put(url, &body);
+        serde_json::from_str(&body)
+            .with_context(|| format!("decoding MangaDex response from {url}"))
+    }
+
     pub(super) fn get_manga_list(
         &self,
         mut page: i64,
@@ -31,8 +49,7 @@ impl Mangadex {
         let url = format!("{}/manga?{}", URL, query.to_query_string()?);
 
         let res: Collection<serde_json::Value> = self
-            .client
-            .fetch_json(&url)
+            .cached_json(&url)
             .with_context(|| format!("invalid MangaDex listing API response from {url}"))?;
         ensure!(
             res.result == "ok",
@@ -86,8 +103,7 @@ impl Mangadex {
         let url = request_url.as_str();
 
         let res: Entity<Manga> = self
-            .client
-            .fetch_json(&url)
+            .cached_json(&url)
             .with_context(|| format!("invalid MangaDex detail API response from {url}"))?;
         ensure!(
             res.result == "ok",
@@ -114,17 +130,13 @@ impl Mangadex {
         include_external: bool,
     ) -> Result<Vec<ChapterInfo>> {
         log::debug!("{NAME}: get_chapters path={path} includeExternalUrl={include_external}");
-        let mut offset = 0;
-        let mut chapters = Vec::new();
-        let mut expected_total = None;
-        let mut seen_paths = HashSet::new();
         let mut feed_url = extension_utils::source_request_url(URL, &path)?;
         feed_url.set_path(&format!("{}/feed", feed_url.path().trim_end_matches('/')));
 
-        loop {
-            // External chapters need a separate provider extension. Setting an include
-            // filter disables MangaDex's implicit published-only filter, so retain it explicitly.
-            // Creation order avoids reordering releases when chapter metadata is edited.
+        // External chapters need a separate provider extension. Setting an include
+        // filter disables MangaDex's implicit published-only filter, so retain it explicitly.
+        // Creation order avoids reordering releases when chapter metadata is edited.
+        let make_url = |offset: i64| -> String {
             let mut request_url = feed_url.clone();
             request_url.query_pairs_mut().extend_pairs([
                 ("limit", CHAPTER_PAGE_LIMIT.to_string()),
@@ -142,83 +154,216 @@ impl Mangadex {
                 ("includeFuturePublishAt", "0".into()),
                 ("order[createdAt]", "asc".into()),
             ]);
-            let url = request_url.as_str();
+            request_url.as_str().to_string()
+        };
 
-            let res: Collection<Chapter> = self
+        let fetch_page = |offset: i64| -> Result<Collection<Chapter>> {
+            let url = make_url(offset);
+            if let Some(body) = cache::get(&url) {
+                log::debug!("{NAME}: cache hit {url}");
+                return serde_json::from_str(&body)
+                    .with_context(|| format!("decoding MangaDex chapter page {url}"));
+            }
+            log::debug!("{NAME}: GET {url}");
+            let body = self
                 .client
-                .fetch_json(&url)
+                .fetch_text(&url)
                 .with_context(|| format!("invalid MangaDex chapter API response from {url}"))?;
-            ensure!(
-                res.result == "ok",
-                "MangaDex chapter API did not report success: {url}"
-            );
-            let Collection {
-                data,
-                offset: response_offset,
-                total,
-                limit,
-                ..
-            } = res;
+            cache::put(&url, &body);
+            serde_json::from_str(&body)
+                .with_context(|| format!("decoding MangaDex chapter page {url}"))
+        };
 
+        // Validate one page exactly like the sequential reader did and return its
+        // record count; `expected_total` is checked once known.
+        let validate = |res: &Collection<Chapter>, offset: i64, expected_total: Option<i64>| -> Result<()> {
+            if res.result != "ok" {
+                bail!("MangaDex chapter API did not report success: {NAME} offset {offset}");
+            }
             ensure!(
-                response_offset == offset,
-                "MangaDex chapter offset changed: requested {offset}, received {response_offset}: {url}"
+                res.offset == offset,
+                "MangaDex chapter offset changed: requested {offset}, received {}: {NAME}",
+                res.offset
             );
-            ensure!(total >= 0, "negative MangaDex chapter total: {url}");
+            ensure!(res.total >= 0, "negative MangaDex chapter total: {NAME}");
             ensure!(
-                limit > 0 && limit <= CHAPTER_PAGE_LIMIT && data.len() <= limit as usize,
-                "invalid MangaDex chapter page size: limit {limit}, records {}: {url}",
-                data.len()
+                res.limit > 0 && res.limit <= CHAPTER_PAGE_LIMIT && res.data.len() <= res.limit as usize,
+                "invalid MangaDex chapter page size: limit {}, records {}: {NAME}",
+                res.limit,
+                res.data.len()
             );
             if let Some(expected) = expected_total {
                 ensure!(
-                    total == expected,
-                    "MangaDex chapter total changed from {expected} to {total}; retry the refresh: {url}"
+                    res.total == expected,
+                    "MangaDex chapter total changed from {expected} to {}; retry the refresh: {NAME}",
+                    res.total
                 );
-            } else {
-                expected_total = Some(total);
             }
             let next_offset = offset
-                .checked_add(data.len() as i64)
+                .checked_add(res.data.len() as i64)
                 .context("MangaDex chapter offset overflow")?;
             ensure!(
-                next_offset <= total,
-                "MangaDex chapter page exceeds total {total}: {url}"
+                next_offset <= res.total,
+                "MangaDex chapter page exceeds total {}: {NAME}",
+                res.total
             );
             ensure!(
-                !data.is_empty() || offset == total,
-                "MangaDex chapter feed ended early at {offset} of {total}: {url}"
+                !res.data.is_empty() || offset == res.total,
+                "MangaDex chapter feed ended early at {offset} of {}: {NAME}",
+                res.total
             );
-            for (index, record) in data.into_iter().enumerate() {
-                // External-provider chapters have no MangaDex page images; the
-                // reader would fail at /at-home. Skip them.
-                if record
-                    .attributes
-                    .external_url
-                    .as_deref()
-                    .is_some_and(|url| !url.trim().is_empty())
-                {
-                    continue;
-                }
-                let chapter = map_result_to_chapter(record).with_context(|| {
-                    format!("invalid MangaDex chapter record {} from {url}", index + 1)
-                })?;
-                // Each release ID contributes to the advertised total. Discarding a
-                // duplicate would hide a missing release; chapter numbers are not IDs.
-                ensure!(
-                    seen_paths.insert(chapter.path.clone()),
-                    "MangaDex chapter feed repeated release {}; retry the refresh: {url}",
-                    chapter.path
-                );
-                chapters.push(chapter);
-            }
+            Ok(())
+        };
 
-            if next_offset == total {
+        let first = fetch_page(0)?;
+        validate(&first, 0, None)?;
+        let total = first.total;
+        let limit = first.limit;
+
+        let mut pages: Vec<(i64, Collection<Chapter>)> = vec![(0, first)];
+
+        if total > 0 && limit > 0 {
+            // Pages after the first are independent once `limit` and `total` are
+            // known, so fetch them bounded-parallel (4 at a time) and keep order.
+            let page_count = ((total + limit - 1) / limit) as usize;
+            if page_count > 1 {
+                let offsets: Vec<i64> = (1..page_count).map(|i| i as i64 * limit).collect();
+                let mut failed: Option<anyhow::Error> = None;
+                for chunk in offsets.chunks(4) {
+                    let results: Vec<Result<(i64, Collection<Chapter>)>> =
+                        std::thread::scope(|scope| {
+                            let handles: Vec<_> = chunk
+                                .iter()
+                                .map(|&offset| {
+                                    let url = make_url(offset);
+                                    scope.spawn(move || -> Result<(i64, Collection<Chapter>)> {
+                                        if let Some(body) = cache::get(&url) {
+                                            log::debug!("{NAME}: cache hit {url}");
+                                            let res = serde_json::from_str(&body).with_context(
+                                                || format!("decoding MangaDex chapter page {url}"),
+                                            )?;
+                                            return Ok((offset, res));
+                                        }
+                                        log::debug!("{NAME}: parallel GET {url}");
+                                        let client = build_rate_limited_ureq_agent(
+                                            Some(concat!("Tanoshi-Extension/", env!("CARGO_PKG_VERSION"))),
+                                            Some(REQUESTS_PER_SECOND),
+                                        );
+                                        let body = client.fetch_text(&url).with_context(|| {
+                                            format!("invalid MangaDex chapter API response from {url}")
+                                        })?;
+                                        cache::put(&url, &body);
+                                        let res = serde_json::from_str(&body).with_context(
+                                            || format!("decoding MangaDex chapter page {url}"),
+                                        )?;
+                                        Ok((offset, res))
+                                    })
+                                })
+                                .collect();
+                            handles
+                                .into_iter()
+                                .map(|handle| {
+                                    handle.join().unwrap_or_else(|_| {
+                                        Err(anyhow!("MangaDex feed worker panicked"))
+                                    })
+                                })
+                                .collect()
+                        });
+                    for result in results {
+                        match result {
+                            Ok(page) => pages.push(page),
+                            Err(error) => {
+                                failed = Some(error);
+                                break;
+                            }
+                        }
+                    }
+                    if failed.is_some() {
+                        break;
+                    }
+                }
+                if let Some(error) = failed {
+                    log::warn!("{NAME}: parallel feed fetch failed ({error:#}); retrying sequentially");
+                    return Err(error);
+                }
+            }
+        }
+
+        // Validate pages and check that the precomputed offsets cover every record
+        // exactly once; a short middle page means the offsets drifted, in which case
+        // fall back to the original sequential walk.
+        let mut valid = true;
+        for (offset, page) in &pages {
+            if validate(page, *offset, Some(total)).is_err() {
+                valid = false;
+                break;
+            }
+        }
+        let covered: i64 = pages.iter().map(|(_, page)| page.data.len() as i64).sum();
+        if valid && covered == total {
+            let mut chapters = Vec::new();
+            let mut seen_paths = HashSet::new();
+            for (_, page) in pages {
+                for (index, record) in page.data.into_iter().enumerate() {
+                    if record
+                        .attributes
+                        .external_url
+                        .as_deref()
+                        .is_some_and(|url| !url.trim().is_empty())
+                    {
+                        continue;
+                    }
+                    let chapter = map_result_to_chapter(record).with_context(|| {
+                        format!("invalid MangaDex chapter record {}", index + 1)
+                    })?;
+                    ensure!(
+                        seen_paths.insert(chapter.path.clone()),
+                        "MangaDex chapter feed repeated release {}; retry the refresh: {NAME}",
+                        chapter.path
+                    );
+                    chapters.push(chapter);
+                }
+            }
+            return Ok(chapters);
+        }
+        // Sequential fallback (offset advances by the actual number of records).
+        let mut raw: Vec<(String, Chapter)> = Vec::new();
+        let mut offset = 0;
+        let mut expected_total = None;
+        while offset <= total {
+            let page = fetch_page(offset)?;
+            validate(&page, offset, expected_total)?;
+            if expected_total.is_none() {
+                expected_total = Some(page.total);
+            }
+            let count = page.data.len() as i64;
+            raw.extend(page.data.into_iter().map(|record| (String::new(), record)));
+            let next_offset = offset + count;
+            if next_offset >= total {
                 break;
             }
             offset = next_offset;
         }
-
+        let mut chapters = Vec::new();
+        let mut seen_paths = HashSet::new();
+        for (index, (_, record)) in raw.into_iter().enumerate() {
+            if record
+                .attributes
+                .external_url
+                .as_deref()
+                .is_some_and(|url| !url.trim().is_empty())
+            {
+                continue;
+            }
+            let chapter = map_result_to_chapter(record)
+                .with_context(|| format!("invalid MangaDex chapter record {}", index + 1))?;
+            ensure!(
+                seen_paths.insert(chapter.path.clone()),
+                "MangaDex chapter feed repeated release {}; retry the refresh: {NAME}",
+                chapter.path
+            );
+            chapters.push(chapter);
+        }
         Ok(chapters)
     }
 

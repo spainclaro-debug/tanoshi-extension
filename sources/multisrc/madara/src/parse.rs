@@ -72,7 +72,7 @@ fn attr(element: &ElementRef<'_>, name: &str) -> Option<String> {
 
 /// Prefer a lazyloaded image source over the placeholder `src`.
 fn image_src(img: &ElementRef<'_>) -> Option<String> {
-    ["data-src", "data-lazy-src", "src"]
+    ["data-src", "data-lazy-src", "data-mst-reader-src", "src"]
         .iter()
         .filter_map(|name| attr(img, name))
         .map(|value| value.trim().to_string())

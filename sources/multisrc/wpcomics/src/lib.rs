@@ -20,6 +20,8 @@ use scraper::{ElementRef, Html, Selector};
 use serde::Deserialize;
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
+
 extension_utils::export_extension!(register, WPComics, NAME);
 
 const NAME: &str = "WPComics";
@@ -447,6 +449,7 @@ fn images(site: &Site, html: &Html) -> Vec<String> {
 pub struct WPComics {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for WPComics {
@@ -456,6 +459,7 @@ impl Default for WPComics {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -508,15 +512,37 @@ impl Extension for WPComics {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        let url = self.site.fill(&self.site.popular_url, page, "");
-        let html = self.get_html(&url)?;
-        Ok(listing(&self.site, &html))
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let url = self.site.fill(&self.site.popular_url, page, "");
+            let html = self.get_html(&url)?;
+            Ok(listing(&self.site, &html))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        let url = self.site.fill(&self.site.latest_url, page, "");
-        let html = self.get_html(&url)?;
-        Ok(listing(&self.site, &html))
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let url = self.site.fill(&self.site.latest_url, page, "");
+            let html = self.get_html(&url)?;
+            Ok(listing(&self.site, &html))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -525,10 +551,21 @@ impl Extension for WPComics {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        let url = self.site.fill(&self.site.search_url, page, &query);
-        let html = self.get_html(&url)?;
-        Ok(listing(&self.site, &html))
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            let url = self.site.fill(&self.site.search_url, page, &query);
+            let html = self.get_html(&url)?;
+            Ok(listing(&self.site, &html))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -537,46 +574,68 @@ impl Extension for WPComics {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let html = self.get_html(&self.site.absolute(&path))?;
-        let mut chapters = Vec::new();
-        if self.site.chapter_mode == "post" {
-            // LuotTruyen loads its chapter list through a form POST (the
-            // inline list on the detail page is only the first/latest entry).
-            let story_id = path
-                .trim_end_matches('/')
-                .rsplit('/')
-                .next()
-                .unwrap_or("")
-                .rsplit('-')
-                .next()
-                .unwrap_or("")
-                .to_string();
-            let body = self.post_form(
-                &format!("{}/Story/ListChapterByStoryID", self.site.base()),
-                &[("StoryID", story_id.as_str())],
-            )?;
-            chapters = parse_chapters(&self.site, &Html::parse_fragment(&body), true);
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        if chapters.is_empty() {
-            chapters = parse_chapters(&self.site, &html, false);
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let html = self.get_html(&self.site.absolute(&path))?;
+            let mut chapters = Vec::new();
+            if self.site.chapter_mode == "post" {
+                // LuotTruyen loads its chapter list through a form POST (the
+                // inline list on the detail page is only the first/latest entry).
+                let story_id = path
+                    .trim_end_matches('/')
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or("")
+                    .rsplit('-')
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
+                let body = self.post_form(
+                    &format!("{}/Story/ListChapterByStoryID", self.site.base()),
+                    &[("StoryID", story_id.as_str())],
+                )?;
+                chapters = parse_chapters(&self.site, &Html::parse_fragment(&body), true);
+            }
+            if chapters.is_empty() {
+                chapters = parse_chapters(&self.site, &html, false);
+            }
+            if chapters.is_empty() {
+                return Err(anyhow!("{}: no chapters at {path}", self.site.key));
+            }
+            Ok(chapters)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
         }
-        if chapters.is_empty() {
-            return Err(anyhow!("{}: no chapters at {path}", self.site.key));
-        }
-        Ok(chapters)
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let mut url = self.site.absolute(&path);
-        if !self.site.page_extra.is_empty() {
-            url.push_str(&self.site.page_extra);
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        let html = self.get_html(&url)?;
-        let pages = images(&self.site, &html);
-        if pages.is_empty() {
-            return Err(anyhow!("{}: no pages at {url}", self.site.key));
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let mut url = self.site.absolute(&path);
+            if !self.site.page_extra.is_empty() {
+                url.push_str(&self.site.page_extra);
+            }
+            let html = self.get_html(&url)?;
+            let pages = images(&self.site, &html);
+            if pages.is_empty() {
+                return Err(anyhow!("{}: no pages at {url}", self.site.key));
+            }
+            Ok(pages)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
         }
-        Ok(pages)
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

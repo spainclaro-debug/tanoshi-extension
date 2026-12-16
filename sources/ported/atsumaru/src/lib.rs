@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
 mod dto;
 use dto::*;
 
@@ -20,7 +21,7 @@ const ID: i64 = 2327480808438768017;
 const NAME: &str = "Atsumaru";
 const URL: &str = "https://atsu.moe";
 const ICON_URL: &str = "https://atsu.moe/favicon.ico";
-/// Keiyoushi pins `versionName = 1.6.29`; keep the numbers in step so updates
+/// Keiyoushi pins `versionName = 1.6.30`; keep the numbers in step so updates
 /// are visible to users.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REQUESTS_PER_SECOND: f64 = 2.0;
@@ -99,10 +100,22 @@ fn to_status(status: Option<&str>) -> Option<String> {
 
 impl Atsumaru {
     fn get_json<T: for<'de> Deserialize<'de>>(&self, url: &str) -> Result<T> {
-        log::debug!("{NAME}: GET {url}");
-        self.client
-            .fetch_json::<T>(url)
-            .with_context(|| format!("requesting {url}"))
+        let body = match cache::get(url) {
+            Some(body) => {
+                log::debug!("{NAME}: cache hit {url}");
+                body
+            }
+            None => {
+                log::debug!("{NAME}: GET {url}");
+                let body = self
+                    .client
+                    .fetch_text(url)
+                    .with_context(|| format!("requesting {url}"))?;
+                cache::put(url, &body);
+                body
+            }
+        };
+        serde_json::from_str(&body).with_context(|| format!("decoding JSON from {url}"))
     }
 
     fn browse(&self, path: &str, extra: &str, page: i64) -> Result<Vec<MangaInfo>> {
@@ -157,7 +170,18 @@ impl Extension for Atsumaru {
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
         let url = search::search_url(page, query.as_deref().unwrap_or_default())?;
-        let body = self.client.fetch_text(&url)?;
+        let body = match cache::get(&url) {
+            Some(body) => {
+                log::debug!("{NAME}: cache hit {url}");
+                body
+            }
+            None => {
+                log::debug!("{NAME}: GET {url}");
+                let body = self.client.fetch_text(&url)?;
+                cache::put(&url, &body);
+                body
+            }
+        };
 
         // The search endpoint answers with either a Meilisearch hit list or a
         // plain browse payload; mirror the original's sniffing on `"hits"`.

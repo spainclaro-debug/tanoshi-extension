@@ -23,6 +23,8 @@ use networking::{RateLimitedAgent, build_rate_limited_ureq_agent};
 use serde::Deserialize;
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
+
 extension_utils::export_extension!(register, PizzaReader, NAME);
 
 const NAME: &str = "PizzaReader";
@@ -322,6 +324,7 @@ fn parse_datetime(raw: &str) -> i64 {
 pub struct PizzaReader {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for PizzaReader {
@@ -331,6 +334,7 @@ impl Default for PizzaReader {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), None),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -391,36 +395,58 @@ impl Extension for PizzaReader {
     }
 
     fn get_popular_manga(&self, _page: i64) -> Result<Vec<MangaInfo>> {
-        self.results("/comics")
+        let __key = format!("popular:{}", _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.results("/comics")
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, _page: i64) -> Result<Vec<MangaInfo>> {
-        let body = self.api_get("/comics")?;
-        let parsed: ResultsDto = serde_json::from_str(&body)
-            .with_context(|| format!("{}: parsing comics", self.site.key))?;
-        let mut comics: Vec<&ComicDto> = parsed
-            .comics
-            .iter()
-            .filter(|comic| comic.last_chapter.is_some())
-            .collect();
-        comics.sort_by(|left, right| {
-            let left = left
-                .last_chapter
-                .as_ref()
-                .map(|chapter| chapter.published_on.clone())
-                .unwrap_or_default();
-            let right = right
-                .last_chapter
-                .as_ref()
-                .map(|chapter| chapter.published_on.clone())
-                .unwrap_or_default();
-            right.cmp(&left)
-        });
-        Ok(comics
-            .into_iter()
-            .take(10)
-            .map(|comic| manga_from_comic(&self.site, comic))
-            .collect())
+        let __key = format!("latest:{}", _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let body = self.api_get("/comics")?;
+            let parsed: ResultsDto = serde_json::from_str(&body)
+                .with_context(|| format!("{}: parsing comics", self.site.key))?;
+            let mut comics: Vec<&ComicDto> = parsed
+                .comics
+                .iter()
+                .filter(|comic| comic.last_chapter.is_some())
+                .collect();
+            comics.sort_by(|left, right| {
+                let left = left
+                    .last_chapter
+                    .as_ref()
+                    .map(|chapter| chapter.published_on.clone())
+                    .unwrap_or_default();
+                let right = right
+                    .last_chapter
+                    .as_ref()
+                    .map(|chapter| chapter.published_on.clone())
+                    .unwrap_or_default();
+                right.cmp(&left)
+            });
+            Ok(comics
+                .into_iter()
+                .take(10)
+                .map(|comic| manga_from_comic(&self.site, comic))
+                .collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -429,8 +455,19 @@ impl Extension for PizzaReader {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        self.results(&format!("/search/{}", urlencoding::encode(query.trim())))
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), _page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            self.results(&format!("/search/{}", urlencoding::encode(query.trim())))
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -439,41 +476,63 @@ impl Extension for PizzaReader {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let comic = self.comic_detail(&path)?;
-        let mut chapters: Vec<ChapterInfo> = comic
-            .chapters
-            .iter()
-            .map(|chapter| {
-                let mut info = chapter_from_dto(chapter);
-                info.source_id = self.site.id;
-                info
-            })
-            .collect();
-        if chapters.is_empty() {
-            return Err(anyhow!("{}: no chapters for {path}", self.site.key));
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        chapters.reverse();
-        Ok(chapters)
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let comic = self.comic_detail(&path)?;
+            let mut chapters: Vec<ChapterInfo> = comic
+                .chapters
+                .iter()
+                .map(|chapter| {
+                    let mut info = chapter_from_dto(chapter);
+                    info.source_id = self.site.id;
+                    info
+                })
+                .collect();
+            if chapters.is_empty() {
+                return Err(anyhow!("{}: no chapters for {path}", self.site.key));
+            }
+            chapters.reverse();
+            Ok(chapters)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let body = self.api_get(&path)?;
-        let parsed: ReaderDto = serde_json::from_str(&body)
-            .with_context(|| format!("{}: parsing pages {path}", self.site.key))?;
-        let pages: Vec<String> = parsed
-            .chapter
-            .map(|chapter| {
-                chapter
-                    .pages
-                    .into_iter()
-                    .filter(|page| !page.trim().is_empty())
-                    .collect()
-            })
-            .unwrap_or_default();
-        if pages.is_empty() {
-            return Err(anyhow!("{}: no pages for {path}", self.site.key));
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        Ok(pages)
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let body = self.api_get(&path)?;
+            let parsed: ReaderDto = serde_json::from_str(&body)
+                .with_context(|| format!("{}: parsing pages {path}", self.site.key))?;
+            let pages: Vec<String> = parsed
+                .chapter
+                .map(|chapter| {
+                    chapter
+                        .pages
+                        .into_iter()
+                        .filter(|page| !page.trim().is_empty())
+                        .collect()
+                })
+                .unwrap_or_default();
+            if pages.is_empty() {
+                return Err(anyhow!("{}: no pages for {path}", self.site.key));
+            }
+            Ok(pages)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {

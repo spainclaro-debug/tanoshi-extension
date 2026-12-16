@@ -82,6 +82,23 @@
   "nsfw": false
  },
  {
+  "key": "mangathemesia-comicasura",
+  "name": "Comic Asura",
+  "url": "https://comicasura.net",
+  "id": 499082788596590240,
+  "lang": "en",
+  "nsfw": false,
+  "listing": "advanced_search",
+  "search_sel": ".grid > a[href*=manga], .flex-wrap.flex a[href*=manga]",
+  "title_sel": ".comic-title-content",
+  "thumb_sel": "img[alt=poster]",
+  "desc_sel": ".comic-content.mobile",
+  "chapter_sel": ".chapter-items",
+  "chapter_name_sel": ".text-sm.text-white",
+  "page_sel": "div > img.object-cover.mx-auto",
+  "date_format": "%B %d %Y"
+ },
+ {
   "key": "mangathemesia-dojingnet",
   "name": "Dojing.net",
   "url": "https://dojing.net",
@@ -273,7 +290,7 @@
  {
   "key": "mangathemesia-komikindo",
   "name": "Komikindo",
-  "url": "https://komikindo.click",
+  "url": "https://komikindo.blog",
   "id": 1210328269637877420,
   "lang": "id",
   "nsfw": true
@@ -325,7 +342,7 @@
  {
   "key": "mangathemesia-lagoonscans",
   "name": "Lagoon Scans",
-  "url": "https://lagoonscans.com",
+  "url": "https://lagoonscans.net",
   "id": 7925933833035450162,
   "lang": "en",
   "nsfw": false
@@ -432,15 +449,6 @@
   "date_format": "%Y-%m-%d"
  },
  {
-  "key": "mangathemesia-manhwadesu",
-  "name": "ManhwaDesu",
-  "url": "https://manhwadesu.plus",
-  "id": 8258394658125354785,
-  "lang": "id",
-  "nsfw": true,
-  "dir": "/komik"
- },
- {
   "key": "mangathemesia-manhwalandbaby",
   "name": "ManhwaLand.baby (unoriginal)",
   "url": "https://www.manhwaland.baby",
@@ -529,14 +537,6 @@
   "nsfw": true
  },
  {
-  "key": "mangathemesia-nekoscans",
-  "name": "NekoScans",
-  "url": "https://nekoproject.org",
-  "id": 8396340084333456288,
-  "lang": "es",
-  "nsfw": false
- },
- {
   "key": "mangathemesia-ngomik",
   "name": "Ngomik (unoriginal)",
   "url": "https://02.ngomik.cc",
@@ -586,14 +586,6 @@
   "nsfw": false
  },
  {
-  "key": "mangathemesia-rizzcomic",
-  "name": "Rizz Comic",
-  "url": "https://rizzfables.com",
-  "id": 3062320139670175675,
-  "lang": "en",
-  "nsfw": false
- },
- {
   "key": "mangathemesia-rokaricomics",
   "name": "RokariComics",
   "url": "https://rokaricomics.com",
@@ -617,14 +609,6 @@
   "lang": "id",
   "nsfw": true,
   "date_format": "%m/%d/%Y"
- },
- {
-  "key": "mangathemesia-sektedoujin",
-  "name": "Sekte Doujin",
-  "url": "https://sektedoujin.cc",
-  "id": 7949854430526190429,
-  "lang": "id",
-  "nsfw": true
  },
  {
   "key": "mangathemesia-singmanga",
@@ -657,14 +641,6 @@
   "id": 3338047643419578004,
   "lang": "th",
   "nsfw": false
- },
- {
-  "key": "mangathemesia-strayfansub",
-  "name": "Stray Fansub",
-  "url": "https://strayfansub.buzz",
-  "id": 7536061906713738443,
-  "lang": "tr",
-  "nsfw": true
  },
  {
   "key": "mangathemesia-summertoon",

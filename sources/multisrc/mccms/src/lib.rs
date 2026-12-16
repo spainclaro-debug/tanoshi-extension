@@ -26,6 +26,8 @@ use scraper::Html;
 use serde::Deserialize;
 use tanoshi_lib::prelude::{ChapterInfo, Extension, Input, Lang, MangaInfo, SourceInfo};
 
+mod cache;
+
 extension_utils::export_extension!(register, Mccms, NAME);
 
 const NAME: &str = "MCCMS";
@@ -238,6 +240,7 @@ fn status_name(serialize: &str) -> Option<String> {
 pub struct Mccms {
     site: Site,
     client: RateLimitedAgent,
+    cache: cache::PerfCache,
 }
 
 impl Default for Mccms {
@@ -247,6 +250,7 @@ impl Default for Mccms {
         Self {
             site,
             client: build_rate_limited_ureq_agent(Some(USER_AGENT), Some(2.0)),
+            cache: cache::PerfCache::new(),
         }
     }
 }
@@ -376,11 +380,33 @@ impl Extension for Mccms {
     }
 
     fn get_popular_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.list(page, "hits")
+        let __key = format!("popular:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.list(page, "hits")
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_latest_manga(&self, page: i64) -> Result<Vec<MangaInfo>> {
-        self.list(page, "addtime")
+        let __key = format!("latest:{}", page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            self.list(page, "addtime")
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn search_manga(
@@ -389,13 +415,24 @@ impl Extension for Mccms {
         query: Option<String>,
         _filters: Option<Vec<Input>>,
     ) -> Result<Vec<MangaInfo>> {
-        let query = query.unwrap_or_default();
-        let query = query.trim();
-        if query.is_empty() {
-            return self.get_popular_manga(page);
+        let __key = format!("search:{}:{}", query.clone().unwrap_or_default().trim().to_lowercase(), page.max(1));
+        if let Some(__cached) = self.cache.get_listing::<Vec<MangaInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
         }
-        let entries = self.api_list(page, &format!("&key={}", urlencoding::encode(query)))?;
-        Ok(entries.into_iter().map(|manga| self.to_manga(manga)).collect())
+        let __value: Result<Vec<MangaInfo>> = (move || -> Result<Vec<MangaInfo>> {
+            let query = query.unwrap_or_default();
+            let query = query.trim();
+            if query.is_empty() {
+                return self.get_popular_manga(page);
+            }
+            let entries = self.api_list(page, &format!("&key={}", urlencoding::encode(query)))?;
+            Ok(entries.into_iter().map(|manga| self.to_manga(manga)).collect())
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_listing(&__key, __ref);
+        }
+        __value
     }
 
     fn get_manga_detail(&self, path: String) -> Result<MangaInfo> {
@@ -432,43 +469,65 @@ impl Extension for Mccms {
     }
 
     fn get_chapters(&self, path: String) -> Result<Vec<ChapterInfo>> {
-        let url = format!("{}{}", self.site.base(), clean_path(&path));
-        let document = self.fetch_document(&url)?;
-        let manga_id = self
-            .manga_id_from(&document)
-            .ok_or_else(|| anyhow!("{}: manga id not found at {url}", self.site.key))?;
-        self.chapter_list(&manga_id)
+        let __key = format!("chapters:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<ChapterInfo>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<ChapterInfo>> = (move || -> Result<Vec<ChapterInfo>> {
+            let url = format!("{}{}", self.site.base(), clean_path(&path));
+            let document = self.fetch_document(&url)?;
+            let manga_id = self
+                .manga_id_from(&document)
+                .ok_or_else(|| anyhow!("{}: manga id not found at {url}", self.site.key))?;
+            self.chapter_list(&manga_id)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
+        }
+        __value
     }
 
     fn get_pages(&self, path: String) -> Result<Vec<String>> {
-        let url = format!("{}{}", self.site.base(), clean_path(&path));
-        let document = self.fetch_document(&url)?;
-        let mut images: Vec<String> = Vec::new();
-        if let Ok(selector) = scraper::Selector::parse("img.comic-image, .comic-content img") {
-            for image in document.select(&selector) {
-                let source = image
-                    .value()
-                    .attr("data-src")
-                    .or_else(|| image.value().attr("src"))
-                    .map(str::trim)
-                    .unwrap_or_default();
-                if source.is_empty() || source.starts_with("data:") {
-                    continue;
-                }
-                let image = if source.starts_with("http") {
-                    source.to_string()
-                } else {
-                    format!("{}/{}", self.site.base(), source.trim_start_matches('/'))
-                };
-                if !images.contains(&image) {
-                    images.push(image);
+        let __key = format!("pages:{}", path.trim());
+        if let Some(__cached) = self.cache.get_chapter::<Vec<String>>(&__key) {
+            log::debug!("{NAME}: cache hit {__key}");
+            return Ok(__cached);
+        }
+        let __value: Result<Vec<String>> = (move || -> Result<Vec<String>> {
+            let url = format!("{}{}", self.site.base(), clean_path(&path));
+            let document = self.fetch_document(&url)?;
+            let mut images: Vec<String> = Vec::new();
+            if let Ok(selector) = scraper::Selector::parse("img.comic-image, .comic-content img") {
+                for image in document.select(&selector) {
+                    let source = image
+                        .value()
+                        .attr("data-src")
+                        .or_else(|| image.value().attr("src"))
+                        .map(str::trim)
+                        .unwrap_or_default();
+                    if source.is_empty() || source.starts_with("data:") {
+                        continue;
+                    }
+                    let image = if source.starts_with("http") {
+                        source.to_string()
+                    } else {
+                        format!("{}/{}", self.site.base(), source.trim_start_matches('/'))
+                    };
+                    if !images.contains(&image) {
+                        images.push(image);
+                    }
                 }
             }
+            if images.is_empty() {
+                bail!("{NAME}: no page images at {url}");
+            }
+            Ok(images)
+        })();
+        if let Ok(__ref) = &__value {
+            self.cache.put_chapter(&__key, __ref);
         }
-        if images.is_empty() {
-            bail!("{NAME}: no page images at {url}");
-        }
-        Ok(images)
+        __value
     }
 
     fn get_image_bytes(&self, url: String) -> Result<extension_utils::bytes::Bytes> {
